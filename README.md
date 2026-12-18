@@ -100,3 +100,11 @@ Select an ID from the timeline, table or list. The longest-track shortcut counts
 The nearest-range button seeks the smallest absolute difference in filtered range between the selected track and another simultaneously updated ID, excluding coast. It does not measure physical separation. Doppler highlights are suppressed during prediction. Compare runs the available configurations at current thresholds without replacing the active tracks.
 
 Run `python3 test_inspector.py X410-RD-v08.html` with the five-trial export and Playwright Chromium. Optional second argument selects a Chromium executable.
+
+### Track-gated Doppler (0.9)
+
+With full RD data, choose a confirmed ID to see the scene and a moving gate on the same dBFS scale. For each of 49 frequency bins from −300 to +300 Hz the viewer takes the maximum over range bins 5–147 and separately over the nearest track bin ±0–3 cells within that domain. DC was blanked upstream. Grey columns denote missed updates in the gate. Click either map to seek. PNG includes the entire selected lifetime.
+
+The temporal feature is the power-weighted standard deviation of nonzero Doppler frequencies after the range maximum. It can reflect other scatterers, noise and gate motion. Subtract the mean of valid samples, apply a Hann taper and leave missing samples at zero after centering. Report the strongest DFT bin from 0.5 to 4 Hz for the full lifetime and each half, requiring 50 frames and 75% coverage per segment. Peaks are exploratory, without a significance test or independent step annotations.
+
+Run `python3 test_micro.py X410-RD-v09.html` with Playwright and an optional Chromium path. The default opens without selection. Choose 2D and the longest ID to reproduce the approach example.

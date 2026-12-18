@@ -56,7 +56,7 @@ input{accent-color:#58dec6;max-width:100%}.row{display:flex;align-items:center;g
 output,b{color:#7eead9}small{color:#aec2da}table{border-collapse:collapse;width:100%;font:14px monospace}td,th{padding:6px;border-bottom:1px solid #30445c;text-align:left}
 label{display:flex;align-items:center;gap:4px;flex-wrap:wrap}#play{background:#116457}article{min-width:0}
 </style>
-<h1>X410 / RX0 · Odtwarzanie pomiarów 0.8</h1>
+<h1>X410 / RX0 · Odtwarzanie pomiarów 0.9</h1>
 <select id="files" aria-label="Pomiar"></select><small id="meta"></small>
 <section><div class="row"><button id="play">Odtwórz</button><button id="prev">−80 ms</button><button id="next">+80 ms</button>
 <select id="speed" aria-label="Tempo"><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
@@ -68,6 +68,11 @@ label{display:flex;align-items:center;gap:4px;flex-wrap:wrap}#play{background:#1
 <label><input id="dots" type="checkbox" checked>Detekcje</label><label><input id="lines" type="checkbox" checked>Ślady</label>
 <label><input id="past" type="checkbox">Tylko historia</label><button id="csv">Eksport CSV</button></div>
 <small id="hint"></small></section>
+<section hidden id="micro"><div class="row"><b>Mikrodoppler · RX0</b>
+<label>Bramka <select id="width"><option value="0">1 komórka</option><option value="1" selected>3 komórki</option><option value="2">5 komórek</option><option value="3">7 komórek</option></select></label>
+<button id="png">PNG całego śladu</button></div>
+<canvas id="spectra" style="height:460px"></canvas><small id="legend"></small><p id="period"></p>
+<small>Rozrzut to ważone mocą odchylenie częstotliwości w bramce. Szukamy maksimum jego widma w zakresie 0,5–4 Hz. Wynik może odpowiadać harmonicznej lub zakłóceniom. Kreska oznacza brak wyniku, m.in. dla odcinków poniżej 4 s lub mniej niż 75% pomiarów. Analiza i PNG obejmują cały ślad.</small></section>
 <section id="history" hidden><div class="row"><b id="trackInfo"></b><button id="first">Początek ID</button><button id="last">Koniec ID</button><button id="gap">Następny COAST</button></div>
 <div class="grid"><article>Odległość [m]<canvas id="distance"></canvas></article><article>Prędkość radialna [m/s]<canvas id="velocity"></canvas></article></div>
 <small>Kalman pokazuje pasmo ±1σ z modelu. Dla α–β pasmo jest niedostępne. Pomarańczowe punkty oznaczają predykcję. Kliknij historię, aby ustawić czas [s].</small></section>
@@ -246,6 +251,96 @@ function load(){
  let sorted=rt.filter((_,i)=>i%147>=4).sort();lo=sorted[Math.floor(sorted.length*.2)]-150;hi=Math.max(lo+22,sorted[Math.floor(sorted.length*.999)]-150);
  analyze()
 }
+let micro=null;
+function rhythm(series){
+ const n=series.length;
+ const ok=series.filter(Number.isFinite);
+ if(n<50||ok.length<n*.75)return null;
+ const mean=ok.reduce((a,b)=>a+b,0)/ok.length;
+ let best=0,hz=null;
+ for(let k=Math.ceil(.5*n*T);k<=Math.floor(4*n*T);k++){
+  let a=0,b=0;
+  series.forEach((v,j)=>{
+   if(!Number.isFinite(v))return;
+   const z=(v-mean)*(.5-.5*Math.cos(2*Math.PI*j/(n-1)));
+   a+=z*Math.cos(2*Math.PI*k*j/n);b+=z*Math.sin(2*Math.PI*k*j/n)
+  });
+  const p=a*a+b*b;
+  if(p>best&&p>1e-12){best=p;hz=k/(n*T)}
+ }
+ return hz
+}
+function spectrum(width){
+ const full=[],gate=[],series=[];
+ for(const q of path){
+  const center=Math.round(q.r/R)-1;
+  let p=0,m=0,m2=0;
+  for(let j=-24;j<=24;j++){
+   const off=q.i*14700+(50+j)*147;
+   let all=0,local=0;
+   for(let k=4;k<147;k++){
+    const v=rd[off+k];
+    if(v>all)all=v;
+    if(Math.abs(k-center)<=width&&v>local)local=v
+   }
+   full.push(all);gate.push(q.miss?null:local);
+   if(j!==0){
+    const w=power[local],f=j*12.5;
+    p+=w;m+=w*f;m2+=w*f*f
+   }
+  }
+  series.push(q.miss||!p?null:Math.sqrt(Math.max(0,m2/p-(m/p)**2)))
+ }
+ const half=Math.floor(series.length/2);
+ return {full,gate,series,values:[rhythm(series),rhythm(series.slice(0,half)),rhythm(series.slice(half))]}
+}
+function rebuild(){
+ micro=null;
+ $('micro').hidden=!rd||!path.length;
+ if($('micro').hidden)return;
+ const width=+$('width').value;
+ micro=spectrum(width);
+ const fmt=v=>v===null?'—':v.toFixed(2);
+ $('period').textContent='Maksimum widma rozrzutu Dopplera [Hz] · cały ślad / I połowa / II połowa: '+micro.values.map(fmt).join(' / ')+
+ ' · krok widma '+(1/(path.length*T)).toFixed(3)+' Hz · '+path.filter(q=>!q.miss).length+'/'+path.length+' ramek pomiarowych';
+ $('legend').textContent='Wspólna skala '+lo+' … '+hi+' dBFS · czas [s] · ID '+selected+' · bramka ±'+width+' kom. · '+(path.filter(q=>!q.miss&&frames[q.i].tracks.some(o=>o.id!==selected&&!o.miss&&Math.abs(Math.round(o.r/R)-Math.round(q.r/R))<=width)).length)+' ramek z innym aktualizowanym ID w bramce.';
+}
+function paintMicro(cv,t,exporting=false){
+ const w=exporting?1600:cv.clientWidth,h=exporting?860:460,s=exporting?1:devicePixelRatio;
+ const c=cv.getContext('2d');cv.width=w*s;cv.height=h*s;c.scale(s,s);
+ c.fillStyle='#0a1321';c.fillRect(0,0,w,h);
+ const W=w-(exporting?140:84),left=exporting?86:46,H=h*.335,n=path.length,first=path[0].i;
+ const x=i=>left+W*(i+.5)/n;
+ c.font=exporting?'21px sans-serif':'12px system-ui';
+ for(const [idx,arr] of [micro.full,micro.gate].entries()){
+  const y=h*(.09+.425*idx);
+  c.textAlign='left';c.fillStyle='#dbf0ff';
+  c.fillText(idx?'Bramka ID '+selected+' · ±'+$('width').value+' kom. [Hz]':'Cała scena · Doppler [Hz]',left,y-h*.031,W);
+  const a=document.createElement('canvas');a.width=n;a.height=49;
+  const g=a.getContext('2d'),im=g.createImageData(n,49);
+  for(let j=0;j<n;j++)for(let k=0;k<49;k++){
+   if(!exporting&&$('past').checked&&first+j>t)continue;
+   const v=arr[j*49+k],o=4*((48-k)*n+j);
+   if(v===null){im.data.set([66,71,81,255],o);continue}
+   const z=Math.max(0,Math.min(1,(v-150-lo)/(hi-lo)));
+   im.data.set([21+225*z**4,17+211*z,55+135*Math.sin(z*3),255],o)
+  }
+  g.putImageData(im,0,0);c.imageSmoothingEnabled=false;c.drawImage(a,left,y,W,H);
+  c.textAlign='right';
+  for(let j=-2;j<=2;j++)c.fillText(j*150,left-6,y+H*(.5-12*j/49)+5);
+  if(!exporting&&t>=first&&t<first+n)c.fillRect(x(t-first),y,1,H);
+ }
+ c.textAlign='center';
+ for(let j=0;j<=4;j++)c.fillText(((first+n*j/4)*T).toFixed(2),left+W*j/4,h*.902);
+ c.fillText(exporting?d.name.slice(0,15)+' · '+$('tracker').value+' / '+$('mode').value+'D · '+$('legend').textContent:'Czas [s] · szare pasy: COAST',w/2,h*.971,w-18);
+ if(!exporting)cv.onclick=e=>jump(first+Math.max(0,Math.min(n-1,Math.floor((e.offsetX-left)*n/W))))
+}
+$('width').onchange=()=>{rebuild();draw()};
+$('png').onclick=()=>{
+ const cv=document.createElement('canvas');paintMicro(cv,0,true);
+ const link=document.createElement('a');link.download=d.name.slice(0,15)+'-ID'+selected+'-gate'+$('width').value+'.png';link.href=cv.toDataURL();link.click()
+};
+
 let selected=0,path=[],closest=null;
 function jump(i){stop();$('time').value=i;draw()}
 function choose(id,seek=false){
@@ -261,7 +356,7 @@ function choose(id,seek=false){
   }
  });
  $('near').disabled=!closest;
- $('history').hidden=!path.length;
+ $('history').hidden=!path.length;rebuild();
  if(!path.length)return;
  const gaps=path.filter(q=>q.miss);
  $('gap').disabled=!gaps.length;
@@ -313,7 +408,8 @@ function draw(){
  const locked=f.tracks.find(q=>q.id===selected),solo=$('solo').checked;
  if(locked)bin=Math.max(0,Math.round(locked.r/R)-1);
  bin=Math.min(n-1,bin);
- $('status').textContent=!selected?'Kliknij linię śladu lub wybierz ID z listy.':!locked?'ID '+selected+' poza okresem śledzenia.':('ID '+selected+' · '+(locked.miss?'COAST':'TRACK')+' · '+locked.r.toFixed(2)+' m · '+locked.v.toFixed(2)+' m/s'+(locked.a!==undefined?' · σR '+Math.sqrt(locked.a).toFixed(2)+' m · σv '+Math.sqrt(locked.c).toFixed(2)+' m/s':'')+(locked.r>range?' · poza zakresem widoku':''));
+ $('status').textContent=!selected?'Wybierz ID lub najdłuższy ślad, aby otworzyć analizę ruchu.':!locked?'ID '+selected+' poza okresem śledzenia.':('ID '+selected+' · '+(locked.miss?'COAST':'TRACK')+' · '+locked.r.toFixed(2)+' m · '+locked.v.toFixed(2)+' m/s'+(locked.a!==undefined?' · σR '+Math.sqrt(locked.a).toFixed(2)+' m · σv '+Math.sqrt(locked.c).toFixed(2)+' m/s':'')+(locked.r>range?' · poza zakresem widoku':''));
+ if(micro)paintMicro($('spectra'),t);
  if(selected){historyPlot('distance','r','a',t);historyPlot('velocity','v','c',t)}
  $('clock').textContent=(t*T).toFixed(2)+' s · '+(t+1)+'/'+d.n;
  $('hint').textContent='Odległość [m] / czas [s] · '+lo+' … '+hi+' dBFS · kursor '+((bin+1)*R).toFixed(2)+' m, '+(rt[t*147+bin]-150)+' dBFS';
