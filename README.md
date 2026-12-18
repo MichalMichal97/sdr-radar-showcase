@@ -2,11 +2,11 @@
 
 I built an FMCW radar on a USRP X410 and recorded five field trials. In the first replay, a pedestrian approaches the radar from roughly 60 m to 31 m in 23 seconds. Follow the bright diagonal return to see how the range changes, then check the Doppler sign.
 
-**[Download the offline viewer (HTML, 8.1 MB)](https://raw.githubusercontent.com/MichalMichal97/sdr-radar-showcase/main/docs/index.html)** · [Processing and tests](ENGINEERING.md) · [Polski opis](article-pl.md)
+**[Open the live radar replay](https://michalmichal97.github.io/sdr-radar-showcase/)** · [Download the offline viewer (HTML, 8.1 MB)](https://raw.githubusercontent.com/MichalMichal97/sdr-radar-showcase/main/docs/index.html) · [Processing and tests](ENGINEERING.md) · [Polski opis](article-pl.md)
 
-Save the linked file as `index.html` and open it in a browser. If your browser displays source text, use **Save link as**. The Polish interface works offline on desktop and mobile. No radio, package installation or server is required.
+For offline use, save the HTML file as `index.html` and open it in a browser. If your browser displays source text, use **Save link as**. The Polish interface works offline on desktop and mobile. No radio, package installation or server is required.
 
-[![X410 replay showing the approach at 8.88 seconds](docs/preview.png)](docs/index.html)
+[![X410 replay showing the approach at 8.88 seconds](docs/preview.png)](https://michalmichal97.github.io/sdr-radar-showcase/)
 
 ## Three things to try
 
