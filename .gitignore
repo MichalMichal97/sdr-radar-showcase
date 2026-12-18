@@ -7,3 +7,6 @@
 *.npy
 __pycache__/
 X410-G4.html
+
+X410-walk*.html
+gallery.html

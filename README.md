@@ -54,3 +54,11 @@ Select both JSON files together in the viewer. Use only a verified pair from the
 **Processing.** Each 100 ms block contains 1000 chirps. A Hann-windowed range FFT retains bins −1 through −96 in increasing absolute order. The left panel shows RMS magnitude over chirps. The right panel subtracts the complex mean per bin before a Hann-windowed slow-time FFT and retains −250 to +250 Hz. Both FFTs use coherent gain correction. Values reference a full-scale complex tone and are rounded to 1 dB. The panels use separate colour scales. No path delay correction or target classification is applied.
 
 The exporter omits an incomplete final block, accepts up to 600 full frames and stores magnitudes only. Derived maps still contain measurement information. Keep them local unless cleared for release.
+
+## Walking trials · September 2026
+
+Run `python3 walk.py` from a writable directory with NumPy installed. It looks in ~/x410_recordings/field_truth_v0 for the September 22 radial and static trials. Use `python3 walk.py --all --out gallery.html` to include nine more named X410-1000 walks in ~/x410_recordings. An optional positional argument replaces that root. Output files are created exclusively. Open the generated HTML offline. It contains derived magnitudes and filenames. Keep it private.
+
+This reader assumes interleaved little-endian I0,Q0,I1,Q1, 3072 samples per chirp, 3.84 MS/s and a nominal 200 MHz sweep. Filenames are a selection aid only. Verify parameters before interpreting other sessions. Only RX0 is used. Incomplete final 100-chirp blocks are omitted. Run `python3 test_walk.py` for a synthetic channel, range and Doppler check.
+
+Each 80 ms frame uses Hann windows, negative range bins and complex slow-time mean removal. The upper map takes the maximum over nonzero Doppler bins within ±150 Hz. The lower map takes the maximum across range bins 5–147. Magnitudes are quantized to 1 dB. Brightness adapts per recording. The overlay selects up to six peaks per frame from bin 5 onward. It joins adjacent frames within one range bin without persistent IDs. It is an exploratory display, not a validated person detector. The September 22 schedule is a protocol annotation, not a time alignment measurement.
