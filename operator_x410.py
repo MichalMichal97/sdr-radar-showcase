@@ -56,29 +56,29 @@ input{accent-color:#58dec6;max-width:100%}.row{display:flex;align-items:center;g
 output,b{color:#7eead9}small{color:#aec2da}table{border-collapse:collapse;width:100%;font:14px monospace}td,th{padding:6px;border-bottom:1px solid #30445c;text-align:left}
 label{display:flex;align-items:center;gap:4px;flex-wrap:wrap}#play{background:#116457}article{min-width:0}
 </style>
-<h1>X410 / RX0 · Odtwarzanie pomiarów</h1>
+<h1>X410 / RX0 · Odtwarzanie pomiarów 0.6</h1>
 <select id="files" aria-label="Pomiar"></select><small id="meta"></small>
 <section><div class="row"><button id="play">Odtwórz</button><button id="prev">−80 ms</button><button id="next">+80 ms</button>
 <select id="speed" aria-label="Tempo"><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
 <input type="range" id="time" min="0" value="0" aria-label="Czas"><output id="clock"></output></div>
 <canvas id="rt"></canvas>
 <div class="row"><label>Zakres [m] <select id="max"><option>110</option><option>75</option><option>60</option><option>30</option></select></label>
-<label><input id="dots" type="checkbox">Detekcje</label><label><input id="lines" type="checkbox" checked>Ślady</label>
+<label><input id="dots" type="checkbox" checked>Detekcje</label><label><input id="lines" type="checkbox" checked>Ślady</label>
 <label><input id="past" type="checkbox">Tylko historia</label><button id="csv">Eksport CSV</button></div>
 <small id="hint"></small></section>
 <div class="grid"><article>Profil ruchomych ech [dBFS] / odległość [m]<canvas id="profile"></canvas></article>
 <article>Doppler [Hz] / czas [s]<canvas id="dt"></canvas></article>
 <article id="rdBox">Odległość [m] / Doppler [Hz]<canvas id="rd"></canvas></article></div>
-<section><div class="row"><label>CA-CFAR <input id="margin" type="range" min="3" max="25" value="10"><output id="db"></output></label>
+<section><div class="row"><select id="mode" aria-label="Detektor"><option value="2">2D + klastry</option><option value="1" selected>1D</option></select><label>CA-CFAR <input id="margin" type="range" min="3" max="25" value="10"><output id="db"></output></label>
 <label>Ponad tło <input id="floor" type="range" min="0" max="30" value="12"><output id="bg"></output></label>
 <label>Podtrzymanie <input id="hold" type="range" min="0" max="15" value="6"><output id="delay"></output></label>
 <button id="reset">Reset</button></div>
 <p id="summary"></p>
-<div style="overflow:auto"><table><thead><tr><th>ID</th><th>Stan</th><th>R [m]</th><th>dR/dt [m/s]</th><th>Trafienia</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div style="overflow:auto"><table><thead><tr><th>ID</th><th>Stan</th><th>R [m]</th><th>dR/dt [m/s]</th><th>fD [Hz]</th><th>Trafienia</th></tr></thead><tbody id="rows"></tbody></table></div>
 <small id="method"></small></section>
 <details><summary>Jak interpretować wynik?</summary>
 <p>Żółte punkty to lokalne maksima. Linie łączą estymaty po potwierdzeniu śladu. Przerywany odcinek oznacza predykcję. COAST oznacza brak dopasowanej obserwacji. ID może się zmienić po utracie śladu. Prędkość wynika ze zmian odległości, dodatni znak oznacza oddalanie. Kliknij wykres główny, by wybrać czas i komórkę. Spacja i strzałki działają poza polami formularza.</p>
-<p>RX0, 100 chirpów na ramkę. Profil jest maksimum po Dopplerze ±150 Hz po usunięciu składowej stałej. Dolna mapa czasu uwzględnia wszystkie odległości od 3,75 m. Zakres widoku nie zmienia detekcji. Skala odległości nominalna, bez korekcji opóźnienia. Detektor 1D używa 8 komórek odniesienia i 2 ochronnych po każdej stronie. Pomija 10 skrajnych komórek na obu końcach. Próg w dB nie jest skalibrowanym prawdopodobieństwem fałszywego alarmu.</p>
+<p>RX0, 100 chirpów na ramkę. Profil jest maksimum po Dopplerze ±150 Hz po usunięciu składowej stałej. Dolna mapa czasu uwzględnia wszystkie odległości od 3,75 m. Zakres widoku nie zmienia detekcji. Skala odległości nominalna, bez korekcji opóźnienia. W trybie 2D testujemy ±150 Hz bez DC. Prostokąt 11 × 17 bez środka 3 × 5 i bez DC służy do obliczenia średniej mocy. Żółte okręgi na RD oznaczają maksima klastrów 8-spójnych w 2D lub najsilniejszy bin Dopplera w wykrytej komórce odległości w 1D. Kolumna fD pokazuje bieżący pomiar. Skojarzenie uwzględnia różnicę częstotliwości do 37,5 Hz tylko w 2D. Pomarańczowa linia progu profilu dotyczy tylko 1D. Detektor 1D używa 8 komórek odniesienia i 2 ochronnych po każdej stronie. Pomija 10 skrajnych komórek na obu końcach. Próg w dB nie jest skalibrowanym prawdopodobieństwem fałszywego alarmu.</p>
 <p>To analiza offline. Estymacja tła może wykorzystywać cały zapis. Ślad nie potwierdza tożsamości człowieka. Odbicia wielodrogowe mogą tworzyć dodatkowe ślady.</p></details>
 <script>
 const data=DATA_HERE,$=id=>document.getElementById(id),R=.749481145,T=.08;
@@ -88,21 +88,73 @@ const ids=['20260915_133921','20260915_133804','20260915_125245','20260922_16013
 data.forEach((v,i)=>$('files').add(new Option((names[ids.indexOf(v.name.slice(0,15))]||'Pomiar')+' · '+v.name,i)));
 let d,rt,dt,rd,ref,frames,lo,hi,bin=32,anim=0,base,start;
 const colors=['#73fbe1','#ff87bc','#b5a3ff','#fcad63','#9be171'];
+// 25 Doppler bins tested, with a five-bin halo for reference cells.
+const power=Float64Array.from({length:151},(_,i)=>10**((i-150)/10));
+function detect2(i,margin,floor){
+ const base=i*14700, stride=148, sum=new Float64Array(36*stride);
+ for(let y=0;y<35;y++){
+  let row=0;
+  for(let k=0;k<147;k++){
+   row+=power[rd[base+(y+33)*147+k]];
+   sum[(y+1)*stride+k+1]=sum[y*stride+k+1]+row;
+  }
+ }
+ function box(y,k,h,w){
+  const u=(y-h)*stride, v=(y+h+1)*stride;
+  return sum[v+k+w+1]-sum[v+k-w]-sum[u+k+w+1]+sum[u+k-w]
+ }
+ const mask=new Uint8Array(25*147),ratio=10**(margin/10);
+ for(let y=5;y<=29;y++){
+  if(y===17)continue;
+  const count=11*17-3*5-(Math.abs(y-17)<=5?17:0)+(Math.abs(y-17)<=1?5:0);
+  for(let k=10;k<137;k++){
+   const val=rd[base+(y+33)*147+k];
+   if(val-150<ref[k]+floor)continue;
+   const train=box(y,k,5,8)-box(y,k,1,2)-(172-count)*power[0];
+   if(power[val]*count>=ratio*train)mask[(y-5)*147+k]=1;
+  }
+ }
+ const peaks=[];
+ for(let j=0;j<mask.length;j++){
+  if(!mask[j])continue;
+  const stack=[j];mask[j]=0;let best=j,size=0;
+  while(stack.length){
+   const z=stack.pop();size++;
+   if(rd[base+38*147+z]>rd[base+38*147+best])best=z;
+   for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+    const u=z+147*dy+dx;
+    if(mask[u]){mask[u]=0;stack.push(u)}
+   }
+  }
+  peaks.push({r:(best%147+1)*R,hz:(Math.floor(best/147)-12)*12.5,size})
+ }
+ return peaks;
+}
 function analyze(){
+ const two=!!rd&&$('mode').value==='2';
  const margin=+$('margin').value,floor=+$('floor').value,hold=+$('hold').value;
  $('db').textContent=margin+' dB';$('bg').textContent=floor+' dB';$('delay').textContent=(hold*T).toFixed(2)+' s';
  let active=[],id=0;
  frames=Array.from({length:d.n},(_,i)=>{
  const a=rt.subarray(i*147,(i+1)*147),det=[],thr=[];
- for(let k=10;k<137;k++){
+ if(!two)for(let k=10;k<137;k++){
  let sum=0;for(let j=3;j<=10;j++)sum+=10**((a[k-j]-150)/10)+10**((a[k+j]-150)/10);
  thr[k]=Math.max(10*Math.log10(sum/16)+margin,ref[k]+floor);
  if(a[k]-150>=thr[k]&&a[k]>a[k-1]&&a[k]>=a[k+1])det.push((k+1)*R)
  }
+ const peaks=two?detect2(i,margin,floor):[];
+ if(two)for(const p of peaks)det.push(p.r);
+ else if(rd)for(const r of det){
+  const pos=i*14700+Math.round(r/R)-1;
+  let best=38;
+  for(let y=39;y<=62;y++)if(rd[pos+y*147]>rd[pos+best*147])best=y;
+  peaks.push({r,hz:(best-50)*12.5});
+ };
  const pairs=[];
  for(const q of active)det.forEach((r,j)=>{
  const dist=Math.abs(q.r+q.v*T-r);
- if(dist<=1.2) pairs.push({q,j,dist})
+ const delta=two?Math.abs(q.fd-peaks[j].hz):0;
+ if(dist<=1.2&&delta<=37.5)pairs.push({q,j,dist:dist+delta*.015})
  });
  const used=new Set(),matched=new Set();
  for(const {q,j} of pairs.sort((a,b)=>a.dist-b.dist)){
@@ -110,18 +162,19 @@ function analyze(){
  used.add(j);matched.add(q);
  const e=det[j]-q.r-q.v*T;
  q.r+=q.v*T+.42*e;q.v=Math.max(-4,Math.min(4,q.v+.055*e/T));
- q.miss=0;q.hits++;q.ok=q.hits>=3
+ q.fd=rd?peaks[j].hz:null;q.miss=0;q.hits++;q.ok=q.hits>=3
  }
  for(const q of active)if(!matched.has(q)){q.miss++;q.r+=q.v*T}
  active=active.filter(q=>q.ok?q.miss<=hold:q.miss<=1&&i-q.birth<4);
- det.forEach((r,j)=>{if(!used.has(j))active.push({r,v:0,miss:0,hits:1,id:++id,birth:i,ok:false})});
- return {det,thr,tracks:active.filter(q=>q.ok).map(q=>({...q}))}
+ det.forEach((r,j)=>{if(!used.has(j))active.push({r,fd:rd?peaks[j].hz:null,v:0,miss:0,hits:1,id:++id,birth:i,ok:false})});
+ return {det,thr,peaks,tracks:active.filter(q=>q.ok).map(q=>({...q}))}
  });
  draw()
 }
 function load(){
  stop();d=data[+$('files').value];rt=unpack(d.rt);dt=unpack(d.dt);rd=d.rd?unpack(d.rd):null;
- $('rdBox').hidden=!rd;
+ $('rdBox').hidden=!rd;$('mode').disabled=!rd;
+ if(!rd)$('mode').value='1';
  $('meta').textContent='RX0 · '+(d.n*T).toFixed(2)+' s · '+(rd?'Pełna mapa RD · 100 × 147 · wycięte 0 Hz':'Projekcje RT i DT · brak wspólnej mapy Range–Doppler');
  $('time').max=d.n-1;$('time').value=0;
  const st=d.name.startsWith('20260922')&&data.find(x=>x.name.startsWith('20260922_155551'));
@@ -137,7 +190,7 @@ function draw(){
  $('clock').textContent=(t*T).toFixed(2)+' s · '+(t+1)+'/'+d.n;
  $('hint').textContent='Odległość [m] / czas [s] · '+lo+' … '+hi+' dBFS · kursor '+((bin+1)*R).toFixed(2)+' m, '+(rt[t*147+bin]-150)+' dBFS';
  $('summary').textContent=f.det.length+' detekcji · '+f.tracks.length+' śladów · cały zakres detekcji';
- $('rows').innerHTML=f.tracks.map(q=>'<tr><td style="color:'+colors[q.id%5]+'">'+q.id+'</td><td>'+(q.miss?'COAST':'TRACK')+'</td><td>'+q.r.toFixed(2)+'</td><td>'+q.v.toFixed(2)+'</td><td>'+q.hits+'</td></tr>').join('');
+ $('rows').innerHTML=f.tracks.map(q=>'<tr><td style="color:'+colors[q.id%5]+'">'+q.id+'</td><td>'+(q.miss?'COAST':'TRACK')+'</td><td>'+q.r.toFixed(2)+'</td><td>'+q.v.toFixed(2)+'</td><td>'+(q.miss||q.fd===null?'—':q.fd)+'</td><td>'+q.hits+'</td></tr>').join('');
  for(const key of ['rt','profile','dt',...(rd?['rd']:[])]){
  const cv=$(key),w=cv.clientWidth,h=cv.clientHeight,W=w-62,H=h-36,c=cv.getContext('2d'),s=devicePixelRatio;
  cv.width=w*s;cv.height=h*s;c.scale(s,s);
@@ -158,6 +211,10 @@ function draw(){
  im.data[o]=21+225*q**4;im.data[o+1]=17+211*q;im.data[o+2]=55+135*Math.sin(q*3);im.data[o+3]=255
  }
  g.putImageData(im,0,0);c.drawImage(a,43,10,W,H);
+ if(map&&$('dots').checked){
+ c.strokeStyle='#ffcb48';c.lineWidth=1.5;
+ for(const p of f.peaks){c.beginPath();c.arc(x(50+p.hz/12.5),y(p.r/R-1),5,0,7);c.stroke()}
+ }
  if(key==='rt'){
  let prev=new Map();
  for(let i=0;i<($('past').checked?t+1:d.n);i++){
@@ -193,11 +250,11 @@ $('prev').onclick=()=>{stop();$('time').stepDown();draw()};$('next').onclick=()=
 document.onkeydown=e=>{if(e.target!==document.body)return;let id={Space:'play',ArrowLeft:'prev',ArrowRight:'next'}[e.code];if(id){e.preventDefault();$(id).click();$(id).blur()}};
 $('files').onchange=load;$('time').oninput=()=>{stop();draw()};
 for(const id of ['max','dots','lines','past'])$(id).oninput=draw;
-for(const id of ['hold','floor','margin'])$(id).oninput=analyze;
+for(const id of ['hold','floor','margin','mode'])$(id).oninput=analyze;
 $('reset').onclick=()=>{$('margin').value=10;$('floor').value=12;$('hold').value=6;analyze()};
 $('csv').onclick=()=>{
- const a=['frame,time_s,id,status,range_m,range_rate_m_s,hits,cfar_db,background_db,hold_frames'];
- frames.forEach((f,i)=>f.tracks.forEach(q=>a.push([i,(i*T).toFixed(2),q.id,q.miss?'COAST':'TRACK',q.r.toFixed(3),q.v.toFixed(3),q.hits,$('margin').value,$('floor').value,$('hold').value].join(','))));
+ const a=['frame,time_s,id,status,range_m,range_rate_m_s,hits,doppler_hz,mode,cfar_db,background_db,hold_frames'];
+ frames.forEach((f,i)=>f.tracks.forEach(q=>a.push([i,(i*T).toFixed(2),q.id,q.miss?'COAST':'TRACK',q.r.toFixed(3),q.v.toFixed(3),q.hits,q.miss?'':q.fd,$('mode').value,$('margin').value,$('floor').value,$('hold').value].join(','))));
  const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([a.join('\n')],{type:'text/csv'}));link.download=d.name.slice(0,15)+'-tracks.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
 };
 window.onresize=draw;load();

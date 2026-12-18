@@ -76,3 +76,11 @@ Run `python3 operator_x410.py` with NumPy to build X410-Operator-RD.html from fi
 The raw reader uses the same RX0 and Hann processing as walk.py. It keeps all 100 Doppler bins (−625 to +612.5 Hz, DC blanked) and 147 negative range bins. The projections use ±150 Hz. Input dimensions and filenames alone cannot validate calibration. Run `python3 test_operator.py` to check a synthetic tone at range bin 42, +37.5 Hz.
 
 The amber profile curve combines a one-dimensional CA-CFAR threshold on mean linear power with an empirical per-range background floor. No calibrated false-alarm rate is implied. Greedy nearest-neighbour assignment within 1.2 m feeds an alpha-beta filter (0.42, 0.055), capped at ±4 m/s. Three updates confirm an ID. Missed observations use prediction until the selected hold expires. CSV includes all confirmed tracks and predictions over the complete recording, including outside the viewport. Other reflectors may receive separate IDs. Continuous IDs are not proof of correct association.
+
+### Comparing detection modes (0.6)
+
+Rebuild an existing operator export with `python3 operator_x410.py --gallery X410-Operator-RD.html --out replay-v06.html`. The loader reads JSON without executing input scripts. Use only your own exports. Projection-only inputs support 1D. With RD data the default 1D mode also displays the strongest Doppler bin at each detected range. This frequency does not enter 1D association.
+
+2D tests ±150 Hz, excluding DC, with the same range limits and background floor. The CA reference is an 11 Doppler × 17 range rectangle minus a 3 × 5 guard region and the DC row. Eight-connected components contribute their strongest bin. Greedy assignment requires range error ≤1.2 m and frequency difference ≤37.5 Hz, sorting by distance in metres plus 0.015 times absolute frequency difference in Hz. Coast rows omit frequency. Range rate remains the alpha-beta state.
+
+On the five September recordings with defaults (10 dB, 12 dB above background, 6 missed frames), the longest confirmed ID including predictions lasted 285/112, 285/285, 285/285, 122/122 and 0/0 frames respectively (1D/2D). These are continuity diagnostics, not accuracy estimates. The paired empty recording also supplies the background. The 2D approach track fragmented, so 1D remains the default.
