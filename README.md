@@ -92,3 +92,11 @@ The detector and tracker selectors are independent. Default is 1D + Kalman. Sele
 With Python Playwright and its Chromium installed, run `python3 benchmark.py X410-RD-07.html > X410-comparison.csv` using the regenerated page. Alternatively pass --chromium with a local Chromium executable. Use only a trusted local page. The benchmark checks finite estimates, covariance positivity and the coast limit. Columns count unique confirmed IDs, longest ID in frames including predictions, frames with multiple tracks, total predicted track updates, maximum consecutive misses, frames with any matched confirmed track and median velocity on matched updates of the longest ID (m/s).
 
 In the approach trial, 2D Kalman increased longest ID length from 112 to 285 frames, with three predictions on that ID. Frames with multiple IDs increased from 220 to 233. This comparison changes the assignment and lifecycle as well as filtering. Correct identity and independent false-alarm performance remain unverified.
+
+### Track inspection (0.8)
+
+Select an ID from the timeline, table or list. The longest-track shortcut counts coast frames. Solo filters the displayed tracks and CSV, without changing detector output or the underlying multi-target association. The ID stays selected outside its lifetime. A recording, tracker, detector or threshold change clears the selection. Range and velocity plots use the selected lifetime. The band is one model standard deviation from the Kalman covariance, not measured error.
+
+The nearest-range button seeks the smallest absolute difference in filtered range between the selected track and another simultaneously updated ID, excluding coast. It does not measure physical separation. Doppler highlights are suppressed during prediction. Compare runs the available configurations at current thresholds without replacing the active tracks.
+
+Run `python3 test_inspector.py X410-RD-v08.html` with the five-trial export and Playwright Chromium. Optional second argument selects a Chromium executable.

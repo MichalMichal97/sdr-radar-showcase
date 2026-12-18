@@ -56,16 +56,21 @@ input{accent-color:#58dec6;max-width:100%}.row{display:flex;align-items:center;g
 output,b{color:#7eead9}small{color:#aec2da}table{border-collapse:collapse;width:100%;font:14px monospace}td,th{padding:6px;border-bottom:1px solid #30445c;text-align:left}
 label{display:flex;align-items:center;gap:4px;flex-wrap:wrap}#play{background:#116457}article{min-width:0}
 </style>
-<h1>X410 / RX0 · Odtwarzanie pomiarów 0.7</h1>
+<h1>X410 / RX0 · Odtwarzanie pomiarów 0.8</h1>
 <select id="files" aria-label="Pomiar"></select><small id="meta"></small>
 <section><div class="row"><button id="play">Odtwórz</button><button id="prev">−80 ms</button><button id="next">+80 ms</button>
 <select id="speed" aria-label="Tempo"><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
 <input type="range" id="time" min="0" value="0" aria-label="Czas"><output id="clock"></output></div>
-<canvas id="rt"></canvas>
+<div class="row"><select id="focus" aria-label="Ślad"></select><button id="mainTrack">Najdłuższy ślad</button>
+<label><input type="checkbox" id="solo">Tylko wybrany ślad</label><button id="near">Najmniejsza różnica odległości</button></div>
+<canvas id="rt"></canvas><p id="status"></p>
 <div class="row"><label>Zakres [m] <select id="max"><option>110</option><option>75</option><option>60</option><option>30</option></select></label>
 <label><input id="dots" type="checkbox" checked>Detekcje</label><label><input id="lines" type="checkbox" checked>Ślady</label>
 <label><input id="past" type="checkbox">Tylko historia</label><button id="csv">Eksport CSV</button></div>
 <small id="hint"></small></section>
+<section id="history" hidden><div class="row"><b id="trackInfo"></b><button id="first">Początek ID</button><button id="last">Koniec ID</button><button id="gap">Następny COAST</button></div>
+<div class="grid"><article>Odległość [m]<canvas id="distance"></canvas></article><article>Prędkość radialna [m/s]<canvas id="velocity"></canvas></article></div>
+<small>Kalman pokazuje pasmo ±1σ z modelu. Dla α–β pasmo jest niedostępne. Pomarańczowe punkty oznaczają predykcję. Kliknij historię, aby ustawić czas [s].</small></section>
 <div class="grid"><article>Profil ruchomych ech [dBFS] / odległość [m]<canvas id="profile"></canvas></article>
 <article>Doppler [Hz] / czas [s]<canvas id="dt"></canvas></article>
 <article id="rdBox">Odległość [m] / Doppler [Hz]<canvas id="rd"></canvas></article></div>
@@ -73,13 +78,15 @@ label{display:flex;align-items:center;gap:4px;flex-wrap:wrap}#play{background:#1
 <label>Ponad tło <input id="floor" type="range" min="0" max="30" value="12"><output id="bg"></output></label>
 <label>Podtrzymanie <input id="hold" type="range" min="0" max="15" value="6"><output id="delay"></output></label>
 <button id="reset">Reset</button></div>
+<button id="compare">Porównaj konfiguracje</button>
+<div style="overflow:auto" id="results"></div>
 <p id="stats"></p><p id="summary"></p>
 <div style="overflow:auto"><table><thead><tr><th>ID</th><th>Stan</th><th>R [m]</th><th>dR/dt [m/s]</th><th>fD [Hz]</th><th>Trafienia</th></tr></thead><tbody id="rows"></tbody></table></div>
 <small id="method"></small></section>
 <details><summary>Jak interpretować wynik?</summary>
 <p>Żółte punkty to lokalne maksima. Linie łączą estymaty po potwierdzeniu śladu. Przerywany odcinek oznacza predykcję. COAST oznacza brak dopasowanej obserwacji. ID może się zmienić po utracie śladu. Dodatnia prędkość oznacza oddalanie. Kalman 2D łączy odległość z prędkością z Dopplera (3,2 GHz), a pozostałe tryby estymują prędkość ze zmian odległości. W trybie Kalmana bramka statystyczna ma nominalny poziom 99%, potwierdzenie wymaga 3 trafień w pierwszych 4 ramkach. Kliknij wykres główny, by wybrać czas i komórkę. Spacja i strzałki działają poza polami formularza.</p>
 <p>RX0, 100 chirpów na ramkę. Profil jest maksimum po Dopplerze ±150 Hz po usunięciu składowej stałej. Dolna mapa czasu uwzględnia wszystkie odległości od 3,75 m. Zakres widoku nie zmienia detekcji. Skala odległości nominalna, bez korekcji opóźnienia. W trybie 2D testujemy ±150 Hz bez DC. Prostokąt 11 × 17 bez środka 3 × 5 i bez DC służy do obliczenia średniej mocy. Żółte okręgi na RD oznaczają maksima klastrów 8-spójnych w 2D lub najsilniejszy bin Dopplera w wykrytej komórce odległości w 1D. Kolumna fD pokazuje bieżący pomiar. W trybie α–β skojarzenie uwzględnia różnicę częstotliwości do 37,5 Hz tylko w 2D. Pomarańczowa linia progu profilu dotyczy tylko 1D. Detektor 1D używa 8 komórek odniesienia i 2 ochronnych po każdej stronie. Pomija 10 skrajnych komórek na obu końcach. Próg w dB nie jest skalibrowanym prawdopodobieństwem fałszywego alarmu.</p>
-<p>To analiza offline. Estymacja tła może wykorzystywać cały zapis. Ślad nie potwierdza tożsamości człowieka. Odbicia wielodrogowe mogą tworzyć dodatkowe ślady.</p></details>
+<p>Wybór pojedynczego ID filtruje linie, tabelę i CSV. Wszystkie detekcje oraz statystyki całego zapisu pozostają dostępne. Zmiana algorytmu lub progu usuwa wybór. To analiza offline. Estymacja tła może wykorzystywać cały zapis. Ślad nie potwierdza tożsamości człowieka. Odbicia wielodrogowe mogą tworzyć dodatkowe ślady.</p></details>
 <script>
 const data=DATA_HERE,$=id=>document.getElementById(id),R=.749481145,T=.08;
 const unpack=s=>Uint8Array.from(atob(s),x=>x.charCodeAt(0));
@@ -168,12 +175,11 @@ function kalmanStep(active,det,peaks,two,hold,i,newId){
  });
  return active;
 }
-function analyze(){
- const two=!!rd&&$('mode').value==='2';
+function compute(two,tracker){
  const margin=+$('margin').value,floor=+$('floor').value,hold=+$('hold').value;
  $('db').textContent=margin+' dB';$('bg').textContent=floor+' dB';$('delay').textContent=(hold*T).toFixed(2)+' s';
  let active=[],id=0;
- frames=Array.from({length:d.n},(_,i)=>{
+ return Array.from({length:d.n},(_,i)=>{
  const a=rt.subarray(i*147,(i+1)*147),det=[],thr=[];
  if(!two)for(let k=10;k<137;k++){
  let sum=0;for(let j=3;j<=10;j++)sum+=10**((a[k-j]-150)/10)+10**((a[k+j]-150)/10);
@@ -188,7 +194,7 @@ function analyze(){
   for(let y=39;y<=62;y++)if(rd[pos+y*147]>rd[pos+best*147])best=y;
   peaks.push({r,hz:(best-50)*12.5});
  };
- if($('tracker').value==='kf'){
+ if(tracker==='kf'){
   active=kalmanStep(active,det,peaks,two,hold,i,()=>++id);
   return {det,thr,peaks,tracks:active.filter(q=>q.ok).map(q=>({...q}))}
  }
@@ -211,11 +217,19 @@ function analyze(){
  det.forEach((r,j)=>{if(!used.has(j))active.push({r,fd:rd?peaks[j].hz:null,v:0,miss:0,hits:1,id:++id,birth:i,ok:false})});
  return {det,thr,peaks,tracks:active.filter(q=>q.ok).map(q=>({...q}))}
  });
+}
+function analyze(){
+ stop();$('results').replaceChildren();
+ frames=compute(!!rd&&$('mode').value==='2',$('tracker').value);
  const lengths=new Map();let coast=0,multi=0;
  for(const f of frames){
   if(f.tracks.length>1)multi++;
   for(const q of f.tracks){lengths.set(q.id,1+(lengths.get(q.id)||0));if(q.miss)coast++}
  }
+ $('focus').replaceChildren(new Option('Wszystkie ID','0'));
+ for(const [id,len] of [...lengths].sort((a,b)=>b[1]-a[1]))$('focus').add(new Option('ID '+id+' · '+len+' ramek',id));
+ $('mainTrack').disabled=!lengths.size;
+ choose(0);
  $('stats').textContent='Cały zapis · ID: '+lengths.size+' · najdłuższy ślad: '+Math.max(0,...lengths.values())+' ramek · ramki z ≥2 śladami: '+multi+' · aktualizacje COAST: '+coast;
  draw()
 }
@@ -232,13 +246,80 @@ function load(){
  let sorted=rt.filter((_,i)=>i%147>=4).sort();lo=sorted[Math.floor(sorted.length*.2)]-150;hi=Math.max(lo+22,sorted[Math.floor(sorted.length*.999)]-150);
  analyze()
 }
+let selected=0,path=[],closest=null;
+function jump(i){stop();$('time').value=i;draw()}
+function choose(id,seek=false){
+ selected=+id;$('focus').value=selected;
+ $('solo').disabled=!selected;if(!selected)$('solo').checked=false;
+ path=[];closest=null;
+ frames.forEach((f,i)=>{
+  const q=f.tracks.find(u=>u.id===selected);if(!q)return;
+  path.push({...q,i});
+  for(const u of f.tracks)if(u!==q&&!q.miss&&!u.miss){
+   const dr=Math.abs(q.r-u.r);
+   if(!closest||dr<closest.dr)closest={dr,i,id:u.id}
+  }
+ });
+ $('near').disabled=!closest;
+ $('history').hidden=!path.length;
+ if(!path.length)return;
+ const gaps=path.filter(q=>q.miss);
+ $('gap').disabled=!gaps.length;
+ $('trackInfo').textContent='ID '+id+' · pomiary: '+(path.length-gaps.length)+' · predykcje: '+gaps.length+(closest?' · najbliżej ID '+closest.id+' (ΔR '+closest.dr.toFixed(2)+' m, '+(closest.i*T).toFixed(2)+' s)':'');
+ if(seek&&!path.some(q=>q.i===+$('time').value))$('time').value=path[0].i;
+}
+function historyPlot(key,field,variance,t){
+ const cv=$(key),w=cv.clientWidth,h=cv.clientHeight,s=devicePixelRatio,c=cv.getContext('2d');
+ cv.width=w*s;cv.height=h*s;c.scale(s,s);
+ const sigma=q=>Math.sqrt(Math.max(0,q[variance]||0));
+ const min=Math.min(...path.map(q=>q[field]-sigma(q)))-.15,max=Math.max(...path.map(q=>q[field]+sigma(q)))+.15;
+ const begin=path[0].i,end=path[path.length-1].i;
+ const x=i=>48+(w-78)*(i-begin)/Math.max(1,end-begin),y=v=>12+(h-44)*(max-v)/(max-min);
+ const visible=path.filter(q=>!$('past').checked||q.i<=t);
+ c.fillStyle='#bad0e6';c.font='11px monospace';
+ for(let j=0;j<=4;j++){
+  const v=min+(max-min)*j/4;c.fillText(v.toFixed(2),0,y(v)+4);
+  c.fillRect(46,y(v),w-74,.4);
+  if(begin!==end||!j){const i=begin+(end-begin)*j/4;c.fillText((i*T).toFixed(2),x(i)-14,h-8)}
+ }
+ c.fillStyle='#62dccc44';c.beginPath();
+ for(const q of visible)c.lineTo(x(q.i),y(q[field]+sigma(q)));
+ for(const q of visible.slice().reverse())c.lineTo(x(q.i),y(q[field]-sigma(q)));
+ c.fill();c.strokeStyle='#7eead9';c.beginPath();
+ for(const q of visible)c.lineTo(x(q.i),y(q[field]));c.stroke();
+ for(const q of visible)if(q.miss||visible.length===1){c.fillStyle=q.miss?'orange':'white';c.fillRect(x(q.i)-2,y(q[field])-2,4,4)}
+ if(t>=begin&&t<=end){c.fillStyle='white';c.fillRect(x(t),8,1,h-32)}
+ cv.onclick=e=>jump(Math.max(begin,Math.min(end,Math.round(begin+(end-begin)*(e.offsetX-48)/(w-78)))));
+}
+$('focus').onchange=()=>{stop();choose($('focus').value,true);draw()};
+$('mainTrack').onclick=()=>{stop();choose($('focus').options[1].value,true);draw()};
+$('near').onclick=()=>jump(closest.i);
+$('first').onclick=()=>jump(path[0].i);
+$('last').onclick=()=>jump(path[path.length-1].i);
+$('gap').onclick=()=>jump((path.find(q=>q.miss&&q.i>+$('time').value)||path.find(q=>q.miss)).i);
+$('solo').onchange=()=>{if($('solo').checked)$('lines').checked=true;draw()};
+$('compare').onclick=()=>{
+ stop();
+ let html='<table><tr><th>Konfiguracja</th><th>ID</th><th>Najdłuższy [ramki]</th><th>Ramki ≥2 ID</th><th>COAST łącznie</th></tr>';
+ for(const two of (rd?[false,true]:[false]))for(const tracker of ['ab','kf']){
+  const v=compute(two,tracker),lens=new Map();let coast=0;
+  for(const f of v)for(const q of f.tracks){lens.set(q.id,(lens.get(q.id)||0)+1);if(q.miss)coast++}
+  html+='<tr><td>'+(two?'2D':'1D')+' '+(tracker==='kf'?'Kalman':'α–β')+'</td><td>'+lens.size+'</td><td>'+Math.max(0,...lens.values())+'</td><td>'+v.filter(f=>f.tracks.length>1).length+'</td><td>'+coast+'</td></tr>';
+ }
+ $('results').innerHTML=html+'</table><small>Całe nagranie przy bieżących progach. ID są lokalne dla konfiguracji. Długość obejmuje predykcje.</small>';
+};
 function draw(){
  const t=+$('time').value,range=+$('max').value,n=Math.round(range/R),f=frames[t];
+ const locked=f.tracks.find(q=>q.id===selected),solo=$('solo').checked;
+ if(locked)bin=Math.max(0,Math.round(locked.r/R)-1);
  bin=Math.min(n-1,bin);
+ $('status').textContent=!selected?'Kliknij linię śladu lub wybierz ID z listy.':!locked?'ID '+selected+' poza okresem śledzenia.':('ID '+selected+' · '+(locked.miss?'COAST':'TRACK')+' · '+locked.r.toFixed(2)+' m · '+locked.v.toFixed(2)+' m/s'+(locked.a!==undefined?' · σR '+Math.sqrt(locked.a).toFixed(2)+' m · σv '+Math.sqrt(locked.c).toFixed(2)+' m/s':'')+(locked.r>range?' · poza zakresem widoku':''));
+ if(selected){historyPlot('distance','r','a',t);historyPlot('velocity','v','c',t)}
  $('clock').textContent=(t*T).toFixed(2)+' s · '+(t+1)+'/'+d.n;
  $('hint').textContent='Odległość [m] / czas [s] · '+lo+' … '+hi+' dBFS · kursor '+((bin+1)*R).toFixed(2)+' m, '+(rt[t*147+bin]-150)+' dBFS';
  $('summary').textContent=f.det.length+' detekcji · '+f.tracks.length+' śladów · cały zakres detekcji';
- $('rows').innerHTML=f.tracks.map(q=>'<tr><td style="color:'+colors[q.id%5]+'">'+q.id+'</td><td>'+(q.miss?'COAST':'TRACK')+'</td><td>'+q.r.toFixed(2)+'</td><td>'+q.v.toFixed(2)+'</td><td>'+(q.miss||q.fd===null?'—':q.fd)+'</td><td>'+q.hits+'</td></tr>').join('');
+ $('rows').innerHTML=f.tracks.filter(q=>!solo||q.id===selected).map(q=>'<tr data-id="'+q.id+'" style="cursor:pointer"><td style="color:'+colors[q.id%5]+'">'+q.id+'</td><td>'+(q.miss?'COAST':'TRACK')+'</td><td>'+q.r.toFixed(2)+'</td><td>'+q.v.toFixed(2)+'</td><td>'+(q.miss||q.fd===null?'—':q.fd)+'</td><td>'+q.hits+'</td></tr>').join('');
+ for(const row of $('rows').rows)row.onclick=()=>{stop();choose(row.dataset.id);draw()};
  for(const key of ['rt','profile','dt',...(rd?['rd']:[])]){
  const cv=$(key),w=cv.clientWidth,h=cv.clientHeight,W=w-62,H=h-36,c=cv.getContext('2d'),s=devicePixelRatio;
  cv.width=w*s;cv.height=h*s;c.scale(s,s);
@@ -268,8 +349,9 @@ function draw(){
  for(let i=0;i<($('past').checked?t+1:d.n);i++){
  let now=new Map();
  if($('lines').checked)for(const q of frames[i].tracks){
+ if(solo&&q.id!==selected)continue;
  now.set(q.id,q.r);
- if(prev.has(q.id)){c.strokeStyle=colors[q.id%5];c.lineWidth=2;c.setLineDash(q.miss?[1,2]:[]);c.beginPath();c.moveTo(x(i-1),y(prev.get(q.id)/R-1));c.lineTo(x(i),y(q.r/R-1));c.stroke()}
+ if(prev.has(q.id)){c.strokeStyle=q.id===selected?"white":colors[q.id%5];c.lineWidth=q.id===selected?3:2;c.setLineDash(q.miss?[1,2]:[]);c.beginPath();c.moveTo(x(i-1),y(prev.get(q.id)/R-1));c.lineTo(x(i),y(q.r/R-1));c.stroke()}
  }
  prev=now;
  if($('dots').checked)for(const r of frames[i].det){c.fillStyle='#ffcb48';c.fillRect(x(i)-1,y(r/R-1)-1,3,3)}
@@ -277,12 +359,24 @@ function draw(){
  }
  c.fillStyle='#ffffffaa';if(!map)c.fillRect(x(t),10,1,H);if(!dop)c.fillRect(43,y(bin),W,1)
  }
+ if(locked){
+  const hz=locked.fd,valid=!locked.miss&&hz!=null;
+  if((!map&&!dop)||valid){
+   const px=map?x(50+hz/12.5):prof?x(bin):x(t);
+   const py=dop?y(12+hz/12.5):prof?10+H*(hi-(rt[t*147+bin]-150))/(hi-lo):y(locked.r/R-1);
+   if(dop||locked.r<=range){c.setLineDash([]);c.strokeStyle=locked.miss?'orange':'white';c.lineWidth=2;c.beginPath();c.arc(px,py,6,0,7);c.stroke()}
+  }
+ }
  c.restore();c.fillStyle='#ccdcec';c.font='11px monospace';
  for(let j=0;j<=4;j++){
  c.textAlign='left';c.fillText(Math.round(prof?lo+(hi-lo)*j/4:dop?-150+75*j:range*j/4),3,14+H*(1-j/4));
  c.textAlign='center';c.fillText(map?Math.round(-625+1250*j/4):+(prof?range*j/4:d.n*T*j/4).toFixed(1),43+W*j/4,h-6)
  }
  cv.onclick=e=>{stop();if(!map&&!prof)$('time').value=Math.floor((e.offsetX-43)*d.n/W);
+ if(key==='rt'&&$('lines').checked){
+ const near=frames[+$('time').value].tracks.filter(q=>!solo||q.id===selected).map(q=>[Math.abs(y(q.r/R-1)-e.offsetY),q.id]).sort((a,b)=>a[0]-b[0])[0];
+ if(near&&near[0]<12)choose(near[1])
+ }
  if(!dop)bin=Math.max(0,Math.min(n-1,Math.floor(n*(prof?(e.offsetX-43)/W:1-(e.offsetY-10)/H))));draw()}
  }
 }
@@ -301,8 +395,8 @@ for(const id of ['max','dots','lines','past'])$(id).oninput=draw;
 for(const id of ['hold','floor','margin','mode','tracker'])$(id).oninput=analyze;
 $('reset').onclick=()=>{$('margin').value=10;$('floor').value=12;$('hold').value=6;analyze()};
 $('csv').onclick=()=>{
- const a=['frame,time_s,id,status,range_m,range_rate_m_s,hits,doppler_hz,tracker,mode,cfar_db,background_db,hold_frames'];
- frames.forEach((f,i)=>f.tracks.forEach(q=>a.push([i,(i*T).toFixed(2),q.id,q.miss?'COAST':'TRACK',q.r.toFixed(3),q.v.toFixed(3),q.hits,q.miss?'':q.fd,$('tracker').value,$('mode').value,$('margin').value,$('floor').value,$('hold').value].join(','))));
+ const a=['frame,time_s,id,status,range_m,range_rate_m_s,hits,doppler_hz,tracker,mode,cfar_db,background_db,hold_frames,sigma_range_m,sigma_velocity_m_s'];
+ frames.forEach((f,i)=>f.tracks.filter(q=>!$("solo").checked||q.id===selected).forEach(q=>a.push([i,(i*T).toFixed(2),q.id,q.miss?'COAST':'TRACK',q.r.toFixed(3),q.v.toFixed(3),q.hits,q.miss?'':q.fd,$('tracker').value,$('mode').value,$('margin').value,$('floor').value,$('hold').value,q.a===undefined?'':Math.sqrt(q.a).toFixed(4),q.c===undefined?'':Math.sqrt(q.c).toFixed(4)].join(','))));
  const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([a.join('\n')],{type:'text/csv'}));link.download=d.name.slice(0,15)+'-tracks.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
 };
 window.onresize=draw;load();
