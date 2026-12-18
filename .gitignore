@@ -1,0 +1,9 @@
+*.dat
+*.sc16
+*.iq
+*.bin
+*.json
+*.npz
+*.npy
+__pycache__/
+X410-G4.html

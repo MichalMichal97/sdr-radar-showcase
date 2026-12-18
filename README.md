@@ -34,3 +34,23 @@ Run `python3 demo.py` with Python 3.9+ and open `demo.svg`. The example uses a s
 The screenshot comes from the hardware project. The demo illustrates one concept independently. It does not reproduce the acquisition software or estimate performance from the screenshot.
 
 [Polski opis eksperymentu](article-pl.md) · [Related Python imaging simulation](https://github.com/MichalMichal97/isar-mimo-simulation)
+
+## Replay a local G4 field recording
+
+Open **replay.html** to compare range–time and range–Doppler maps. This viewer needs local JSON files. It does not send files to a server. The interactive synthetic example in **index.html** runs without any capture.
+
+With Python 3.9+ and NumPy installed, run the following for separate single-channel, headerless G4 SC16 files. Choose fresh output filenames.
+
+```sh
+python3 test_g4.py
+python3 export_g4.py capture_rx0.dat rx0.json
+python3 export_g4.py capture_rx1.dat rx1.json
+```
+
+Select both JSON files together in the viewer. Use only a verified pair from the same run. Equal length alone cannot establish synchronisation. Neither raw recordings nor derived measurement arrays are distributed here.
+
+**Signal contract.** Interleaved little-endian signed int16 I,Q per channel, 3.84 MS/s, 384 samples per chirp starting at sample zero, 100 µs PRI, nominal 200 MHz sweep. Check metadata externally. The program cannot infer settings from headerless samples. Dual-channel multiplexed streams and four-product FDM captures require different readers.
+
+**Processing.** Each 100 ms block contains 1000 chirps. A Hann-windowed range FFT retains bins −1 through −96 in increasing absolute order. The left panel shows RMS magnitude over chirps. The right panel subtracts the complex mean per bin before a Hann-windowed slow-time FFT and retains −250 to +250 Hz. Both FFTs use coherent gain correction. Values reference a full-scale complex tone and are rounded to 1 dB. The panels use separate colour scales. No path delay correction or target classification is applied.
+
+The exporter omits an incomplete final block, accepts up to 600 full frames and stores magnitudes only. Derived maps still contain measurement information. Keep them local unless cleared for release.

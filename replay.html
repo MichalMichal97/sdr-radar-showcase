@@ -1,0 +1,87 @@
+<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>X410 · G4 Replay</title>
+<style>
+*{box-sizing:border-box}body{background:#07131f;color:#e5f1fc;font:16px/1.5 system-ui;max-width:1280px;margin:auto;padding:3vw}
+header,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;color:#69e4cd;font:600 14px monospace}
+h1{font-size:clamp(28px,4vw,46px);margin:24px 0 0;letter-spacing:-.04em}
+p,small{color:#abc2d7}section,article{background:#102236;padding:16px;border:1px solid #264059;border-radius:14px;margin:12px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+canvas{display:block;width:100%;height:clamp(235px,31vw,370px)}
+button,select{background:#20405c;color:white;border:0;border-radius:7px;padding:10px;font:inherit;cursor:pointer}
+#play{background:#69e4cd;color:#07131f;min-width:95px}
+input{accent-color:#69e4cd;max-width:100%}#pos{flex:1;min-width:100px}
+output{color:#69e4cd;font:16px monospace}
+i{display:inline-block;width:90px;height:9px;background:linear-gradient(90deg,#08132e,#354290,#008caa,#58deba,#ffde68)}
+@media(max-width:740px){.grid{grid-template-columns:1fr;gap:0}article{margin:4px 0}}
+</style>
+<header><span>SDR / FIELD REPLAY</span><span>USRP X410 · G4</span></header>
+<h1>Echo w dwóch wymiarach</h1>
+<p id="intro">Wczytaj jeden lub dwa pliki JSON z programu export_g4.py. Pliki są przetwarzane lokalnie.</p>
+<input id="files" type="file" accept=".json" multiple aria-label="Pliki pomiarowe"><p id="error" role="alert"></p>
+<main hidden>
+<section class="row"><select id="ch" aria-label="Kanał"></select><button id="play">Odtwórz</button><input id="pos" type="range" min="0" value="0" aria-label="Numer ramki"><output id="sec"></output></section>
+<div class="grid">
+<article><b>Odległość nominalna / czas</b><canvas id="rt"></canvas><small>−85 <i></i> −35 dBFS · pionowa linia wybiera ramkę</small></article>
+<article><b>Odległość nominalna / Doppler</b><canvas id="rd"></canvas><small>−130 <i></i> −95 dBFS · po odjęciu średniej zespolonej</small></article>
+</div>
+<section><div class="row"><label for="bin">Profil w wybranej komórce</label><input id="bin" type="range" min="1" max="96" value="33"><output id="read"></output></div>
+<p>Przesuń poziomą linię suwakiem. Jasne poziome pasmo po lewej oznacza trwałe echo. Po prawej tłumimy składową stałą, więc to samo echo może niemal zniknąć. Obie mapy mają różne skale jasności.</p>
+<small>Ramka 100 ms · 1000 chirpów · krok Dopplera 10 Hz · pasmo nominalne 200 MHz. Odległość bez korekcji opóźnienia toru. Znak Dopplera odpowiada FFT. Brak identyfikacji i śledzenia obiektów.</small></section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+let channels=[],timer,frame=0;
+function parse(d){
+ if(d.schema!=='g4-v1'||!Number.isInteger(d.frames)||d.frames<1||d.frames>600)throw Error('Nieobsługiwany format');
+ const unpack=(v,n)=>{if(typeof v!=='string'||v.length!==n*4/3)throw Error('Błędna długość danych');
+ const raw=atob(v);if(raw.length!==n)throw Error('Błąd danych');return Uint8Array.from(raw,c=>c.charCodeAt(0))};
+ return {n:d.frames,rt:unpack(d.rt,d.frames*96),rd:unpack(d.rd,d.frames*96*51)}
+}
+const stops=[[8,19,46],[53,66,144],[0,140,170],[88,222,186],[255,222,104]];
+function paint(id,d,n,low,span){
+ const cv=$(id), w=cv.clientWidth,h=cv.clientHeight, c=cv.getContext('2d'),s=devicePixelRatio;
+ cv.width=w*s;cv.height=h*s;c.scale(s,s);
+ const a=document.createElement('canvas');a.width=n;a.height=96;
+ const g=a.getContext('2d'),im=g.createImageData(n,96);
+ for(let t=0;t<n;t++)for(let k=0;k<96;k++){
+  const v=Math.max(0,Math.min(3.999,(d[t*96+k]-140-low)*4/span)),j=Math.floor(v),offset=4*((95-k)*n+t);
+  for(let m=0;m<3;m++)im.data[offset+m]=stops[j][m]+(v-j)*(stops[j+1][m]-stops[j][m]);
+  im.data[offset+3]=255;
+ }
+ g.putImageData(im,0,0);c.imageSmoothingEnabled=false;
+ const W=w-67,H=h-50;
+ c.drawImage(a,42,18,W,H);c.font='11px monospace';c.fillStyle='#cee1f3';
+ for(let m=0;m<=70;m+=10)c.fillText(m+'m',4,H+18-H*m/(96*.749481145));
+ c.textAlign='center';
+ for(let j=0;j<=4;j++)c.fillText(id==='rt'?+(n*j/40).toFixed(3)+'s':(-250+j*125)+'Hz',42+W*j/4,h-9);
+ c.fillStyle='#ffffffaa';c.fillRect(42,18+H*(1-(+$('bin').value-.5)/96),W,1);
+ if(id==='rt')c.fillRect(42+W*(frame+.5)/n,18,1,H);
+}
+function draw(){
+ const d=channels[+$('ch').value];if(!d)return;
+ frame=+$('pos').value;
+ const k=+$('bin').value;
+ $('sec').textContent=(frame/10).toFixed(1)+'–'+((frame+1)/10).toFixed(1)+' s';
+ $('read').textContent='#'+k+' · '+(k*.749481145).toFixed(2)+' m · '+(d.rt[frame*96+k-1]-140)+' dBFS';
+ paint('rt',d.rt,d.n,-85,50);paint('rd',d.rd.subarray(frame*4896),51,-130,35);
+}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Odtwórz'}
+function setup(data,names){
+ stop();const next=data.map(parse);
+ if(next.some(x=>x.n!==next[0].n))throw Error('Kanały mają różne długości');
+ channels=next;$('ch').replaceChildren(...names.map((n,i)=>new Option(n,i)));
+ $('pos').max=channels[0].n-1;$('pos').value=0;document.querySelector('main').hidden=false;draw()
+}
+$('files').onchange=async e=>{
+ const files=[...e.target.files];if(!files.length)return;
+ try{if(files.length>2||files.some(f=>f.size>5000000))throw Error('Wybierz do dwóch plików po maks. 5 MB');
+ setup(await Promise.all(files.map(async f=>JSON.parse(await f.text()))),files.map(f=>f.name));$('error').textContent=''}
+ catch(err){$('error').textContent=err.message}
+};
+$('play').onclick=()=>{if(timer)return stop();if(frame===+$('pos').max)$('pos').value=0;
+ draw();$('play').textContent='Pauza';timer=setInterval(()=>{$('pos').stepUp();draw();if(frame===+$('pos').max)stop()},100)};
+for(const key of ['bin','pos','ch'])$(key).oninput=draw;
+window.onresize=draw;
+// EMBED
+</script></html>
