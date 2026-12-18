@@ -62,3 +62,9 @@ Run `python3 walk.py` from a writable directory with NumPy installed. It looks i
 This reader assumes interleaved little-endian I0,Q0,I1,Q1, 3072 samples per chirp, 3.84 MS/s and a nominal 200 MHz sweep. Filenames are a selection aid only. Verify parameters before interpreting other sessions. Only RX0 is used. Incomplete final 100-chirp blocks are omitted. Run `python3 test_walk.py` for a synthetic channel, range and Doppler check.
 
 Each 80 ms frame uses Hann windows, negative range bins and complex slow-time mean removal. The upper map takes the maximum over nonzero Doppler bins within ±150 Hz. The lower map takes the maximum across range bins 5–147. Magnitudes are quantized to 1 dB. Brightness adapts per recording. The overlay selects up to six peaks per frame from bin 5 onward. It joins adjacent frames within one range bin without persistent IDs. It is an exploratory display, not a validated person detector. The September 22 schedule is a protocol annotation, not a time alignment measurement.
+
+### Curated range–time comparison
+
+After running `python3 walk.py --all`, run `python3 gallery.py X410-walk.html` in a fresh output directory with SciPy and Matplotlib installed. This writes Marsz-X410.html (five trials) and Marsz-X410.png (paired comparisons). The script requires the September trials listed in gallery.py. Treat both outputs as private measurement products.
+
+The range-rate estimates use a Theil–Sen slope on the strongest range bin per frame in manually selected intervals (25–70, 30–75 and 65–100 m). Reported endpoints are fitted values. The slope is a range rate, not a Doppler measurement. Competing echoes can shift the selected maximum. No ground-truth speed was supplied.
