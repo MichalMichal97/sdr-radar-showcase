@@ -68,3 +68,11 @@ Each 80 ms frame uses Hann windows, negative range bins and complex slow-time me
 After running `python3 walk.py --all`, run `python3 gallery.py X410-walk.html` in a fresh output directory with SciPy and Matplotlib installed. This writes Marsz-X410.html (five trials) and Marsz-X410.png (paired comparisons). The script requires the September trials listed in gallery.py. Treat both outputs as private measurement products.
 
 The range-rate estimates use a Theil–Sen slope on the strongest range bin per frame in manually selected intervals (25–70, 30–75 and 65–100 m). Reported endpoints are fitted values. The slope is a range rate, not a Doppler measurement. Competing echoes can shift the selected maximum. No ground-truth speed was supplied.
+
+## Operator replay
+
+Run `python3 operator_x410.py` with NumPy to build X410-Operator-RD.html from five original September trials in ~/x410_recordings. Supply --root for another directory. Alternatively, `python3 operator_x410.py --gallery X410-walk.html --out X410-Operator.html` reads an existing local projection gallery. The joint range–Doppler panel is available only with raw input. No external resources are required after generation. The HTML embeds derived data and source filenames. Keep it and exported CSVs private.
+
+The raw reader uses the same RX0 and Hann processing as walk.py. It keeps all 100 Doppler bins (−625 to +612.5 Hz, DC blanked) and 147 negative range bins. The projections use ±150 Hz. Input dimensions and filenames alone cannot validate calibration. Run `python3 test_operator.py` to check a synthetic tone at range bin 42, +37.5 Hz.
+
+The amber profile curve combines a one-dimensional CA-CFAR threshold on mean linear power with an empirical per-range background floor. No calibrated false-alarm rate is implied. Greedy nearest-neighbour assignment within 1.2 m feeds an alpha-beta filter (0.42, 0.055), capped at ±4 m/s. Three updates confirm an ID. Missed observations use prediction until the selected hold expires. CSV includes all confirmed tracks and predictions over the complete recording, including outside the viewport. Other reflectors may receive separate IDs. Continuous IDs are not proof of correct association.
