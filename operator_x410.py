@@ -56,7 +56,7 @@ input{accent-color:#58dec6;max-width:100%}.row{display:flex;align-items:center;g
 output,b{color:#7eead9}small{color:#aec2da}table{border-collapse:collapse;width:100%;font:14px monospace}td,th{padding:6px;border-bottom:1px solid #30445c;text-align:left}
 label{display:flex;align-items:center;gap:4px;flex-wrap:wrap}#play{background:#116457}article{min-width:0}
 </style>
-<h1>X410 / RX0 · Odtwarzanie pomiarów 0.6</h1>
+<h1>X410 / RX0 · Odtwarzanie pomiarów 0.7</h1>
 <select id="files" aria-label="Pomiar"></select><small id="meta"></small>
 <section><div class="row"><button id="play">Odtwórz</button><button id="prev">−80 ms</button><button id="next">+80 ms</button>
 <select id="speed" aria-label="Tempo"><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
@@ -69,16 +69,16 @@ label{display:flex;align-items:center;gap:4px;flex-wrap:wrap}#play{background:#1
 <div class="grid"><article>Profil ruchomych ech [dBFS] / odległość [m]<canvas id="profile"></canvas></article>
 <article>Doppler [Hz] / czas [s]<canvas id="dt"></canvas></article>
 <article id="rdBox">Odległość [m] / Doppler [Hz]<canvas id="rd"></canvas></article></div>
-<section><div class="row"><select id="mode" aria-label="Detektor"><option value="2">2D + klastry</option><option value="1" selected>1D</option></select><label>CA-CFAR <input id="margin" type="range" min="3" max="25" value="10"><output id="db"></output></label>
+<section><div class="row"><select id="tracker" aria-label="Tracker"><option value="kf">Kalman</option><option value="ab">α–β (0.6)</option></select><select id="mode" aria-label="Detektor"><option value="2">2D + klastry</option><option value="1" selected>1D</option></select><label>CA-CFAR <input id="margin" type="range" min="3" max="25" value="10"><output id="db"></output></label>
 <label>Ponad tło <input id="floor" type="range" min="0" max="30" value="12"><output id="bg"></output></label>
 <label>Podtrzymanie <input id="hold" type="range" min="0" max="15" value="6"><output id="delay"></output></label>
 <button id="reset">Reset</button></div>
-<p id="summary"></p>
+<p id="stats"></p><p id="summary"></p>
 <div style="overflow:auto"><table><thead><tr><th>ID</th><th>Stan</th><th>R [m]</th><th>dR/dt [m/s]</th><th>fD [Hz]</th><th>Trafienia</th></tr></thead><tbody id="rows"></tbody></table></div>
 <small id="method"></small></section>
 <details><summary>Jak interpretować wynik?</summary>
-<p>Żółte punkty to lokalne maksima. Linie łączą estymaty po potwierdzeniu śladu. Przerywany odcinek oznacza predykcję. COAST oznacza brak dopasowanej obserwacji. ID może się zmienić po utracie śladu. Prędkość wynika ze zmian odległości, dodatni znak oznacza oddalanie. Kliknij wykres główny, by wybrać czas i komórkę. Spacja i strzałki działają poza polami formularza.</p>
-<p>RX0, 100 chirpów na ramkę. Profil jest maksimum po Dopplerze ±150 Hz po usunięciu składowej stałej. Dolna mapa czasu uwzględnia wszystkie odległości od 3,75 m. Zakres widoku nie zmienia detekcji. Skala odległości nominalna, bez korekcji opóźnienia. W trybie 2D testujemy ±150 Hz bez DC. Prostokąt 11 × 17 bez środka 3 × 5 i bez DC służy do obliczenia średniej mocy. Żółte okręgi na RD oznaczają maksima klastrów 8-spójnych w 2D lub najsilniejszy bin Dopplera w wykrytej komórce odległości w 1D. Kolumna fD pokazuje bieżący pomiar. Skojarzenie uwzględnia różnicę częstotliwości do 37,5 Hz tylko w 2D. Pomarańczowa linia progu profilu dotyczy tylko 1D. Detektor 1D używa 8 komórek odniesienia i 2 ochronnych po każdej stronie. Pomija 10 skrajnych komórek na obu końcach. Próg w dB nie jest skalibrowanym prawdopodobieństwem fałszywego alarmu.</p>
+<p>Żółte punkty to lokalne maksima. Linie łączą estymaty po potwierdzeniu śladu. Przerywany odcinek oznacza predykcję. COAST oznacza brak dopasowanej obserwacji. ID może się zmienić po utracie śladu. Dodatnia prędkość oznacza oddalanie. Kalman 2D łączy odległość z prędkością z Dopplera (3,2 GHz), a pozostałe tryby estymują prędkość ze zmian odległości. W trybie Kalmana bramka statystyczna ma nominalny poziom 99%, potwierdzenie wymaga 3 trafień w pierwszych 4 ramkach. Kliknij wykres główny, by wybrać czas i komórkę. Spacja i strzałki działają poza polami formularza.</p>
+<p>RX0, 100 chirpów na ramkę. Profil jest maksimum po Dopplerze ±150 Hz po usunięciu składowej stałej. Dolna mapa czasu uwzględnia wszystkie odległości od 3,75 m. Zakres widoku nie zmienia detekcji. Skala odległości nominalna, bez korekcji opóźnienia. W trybie 2D testujemy ±150 Hz bez DC. Prostokąt 11 × 17 bez środka 3 × 5 i bez DC służy do obliczenia średniej mocy. Żółte okręgi na RD oznaczają maksima klastrów 8-spójnych w 2D lub najsilniejszy bin Dopplera w wykrytej komórce odległości w 1D. Kolumna fD pokazuje bieżący pomiar. W trybie α–β skojarzenie uwzględnia różnicę częstotliwości do 37,5 Hz tylko w 2D. Pomarańczowa linia progu profilu dotyczy tylko 1D. Detektor 1D używa 8 komórek odniesienia i 2 ochronnych po każdej stronie. Pomija 10 skrajnych komórek na obu końcach. Próg w dB nie jest skalibrowanym prawdopodobieństwem fałszywego alarmu.</p>
 <p>To analiza offline. Estymacja tła może wykorzystywać cały zapis. Ślad nie potwierdza tożsamości człowieka. Odbicia wielodrogowe mogą tworzyć dodatkowe ślady.</p></details>
 <script>
 const data=DATA_HERE,$=id=>document.getElementById(id),R=.749481145,T=.08;
@@ -130,6 +130,44 @@ function detect2(i,margin,floor){
  }
  return peaks;
 }
+// Constant velocity, covariance [Prr, Prv, Pvv]. Doppler sign is opposite to dR/dt.
+function kalmanStep(active,det,peaks,two,hold,i,newId){
+ const vr=.35**2,vv=.55**2,acc=1.8**2;
+ const velocity=j=>-peaks[j].hz*299792458/(2*3.2e9);
+ const pairs=[];
+ for(const q of active){
+  q.r+=T*q.v;
+  q.a+=2*T*q.b+T*T*q.c+acc*T**4/4;
+  q.b+=T*q.c+acc*T**3/2;
+  q.c+=acc*T*T;
+  det.forEach((r,j)=>{
+   const x=r-q.r,y=two?velocity(j)-q.v:0;
+   const a=q.a+vr,b=q.b,c=q.c+vv;
+   const nis=two?(c*x*x-2*b*x*y+a*y*y)/(a*c-b*b):x*x/a;
+   if(nis<=(two?9.21:6.635))pairs.push({q,j,nis});
+  });
+ }
+ const used=new Set(),matched=new Set();
+ for(const {q,j} of pairs.sort((u,v)=>Number(v.q.ok)-Number(u.q.ok)||u.nis-v.nis)){
+  if(used.has(j)||matched.has(q))continue;
+  used.add(j);matched.add(q);
+  const x=det[j]-q.r,k=q.a/(q.a+vr),l=q.b/(q.a+vr);
+  q.r+=k*x;q.v+=l*x;q.c-=l*q.b;q.a*=1-k;q.b*=1-k;
+  if(two){
+   const y=velocity(j)-q.v,m=q.b/(q.c+vv),n=q.c/(q.c+vv);
+   q.r+=m*y;q.v+=n*y;q.a-=m*q.b;q.b*=1-n;q.c*=1-n;
+  }
+  q.fd=peaks[j]?.hz??null;q.miss=0;q.hits++;q.ok=q.hits>=3;
+ }
+ for(const q of active)if(!matched.has(q)){q.miss++;q.fd=null}
+ active=active.filter(q=>q.ok?q.miss<=hold:i-q.birth<3&&q.miss<=1);
+ det.forEach((r,j)=>{
+  if(used.has(j))return;
+  active.push({id:newId(),r,v:two?velocity(j):0,a:vr,b:0,c:two?vv:4,
+    hits:1,miss:0,ok:false,birth:i,fd:peaks[j]?.hz??null});
+ });
+ return active;
+}
 function analyze(){
  const two=!!rd&&$('mode').value==='2';
  const margin=+$('margin').value,floor=+$('floor').value,hold=+$('hold').value;
@@ -150,6 +188,10 @@ function analyze(){
   for(let y=39;y<=62;y++)if(rd[pos+y*147]>rd[pos+best*147])best=y;
   peaks.push({r,hz:(best-50)*12.5});
  };
+ if($('tracker').value==='kf'){
+  active=kalmanStep(active,det,peaks,two,hold,i,()=>++id);
+  return {det,thr,peaks,tracks:active.filter(q=>q.ok).map(q=>({...q}))}
+ }
  const pairs=[];
  for(const q of active)det.forEach((r,j)=>{
  const dist=Math.abs(q.r+q.v*T-r);
@@ -169,6 +211,12 @@ function analyze(){
  det.forEach((r,j)=>{if(!used.has(j))active.push({r,fd:rd?peaks[j].hz:null,v:0,miss:0,hits:1,id:++id,birth:i,ok:false})});
  return {det,thr,peaks,tracks:active.filter(q=>q.ok).map(q=>({...q}))}
  });
+ const lengths=new Map();let coast=0,multi=0;
+ for(const f of frames){
+  if(f.tracks.length>1)multi++;
+  for(const q of f.tracks){lengths.set(q.id,1+(lengths.get(q.id)||0));if(q.miss)coast++}
+ }
+ $('stats').textContent='Cały zapis · ID: '+lengths.size+' · najdłuższy ślad: '+Math.max(0,...lengths.values())+' ramek · ramki z ≥2 śladami: '+multi+' · aktualizacje COAST: '+coast;
  draw()
 }
 function load(){
@@ -250,11 +298,11 @@ $('prev').onclick=()=>{stop();$('time').stepDown();draw()};$('next').onclick=()=
 document.onkeydown=e=>{if(e.target!==document.body)return;let id={Space:'play',ArrowLeft:'prev',ArrowRight:'next'}[e.code];if(id){e.preventDefault();$(id).click();$(id).blur()}};
 $('files').onchange=load;$('time').oninput=()=>{stop();draw()};
 for(const id of ['max','dots','lines','past'])$(id).oninput=draw;
-for(const id of ['hold','floor','margin','mode'])$(id).oninput=analyze;
+for(const id of ['hold','floor','margin','mode','tracker'])$(id).oninput=analyze;
 $('reset').onclick=()=>{$('margin').value=10;$('floor').value=12;$('hold').value=6;analyze()};
 $('csv').onclick=()=>{
- const a=['frame,time_s,id,status,range_m,range_rate_m_s,hits,doppler_hz,mode,cfar_db,background_db,hold_frames'];
- frames.forEach((f,i)=>f.tracks.forEach(q=>a.push([i,(i*T).toFixed(2),q.id,q.miss?'COAST':'TRACK',q.r.toFixed(3),q.v.toFixed(3),q.hits,q.miss?'':q.fd,$('mode').value,$('margin').value,$('floor').value,$('hold').value].join(','))));
+ const a=['frame,time_s,id,status,range_m,range_rate_m_s,hits,doppler_hz,tracker,mode,cfar_db,background_db,hold_frames'];
+ frames.forEach((f,i)=>f.tracks.forEach(q=>a.push([i,(i*T).toFixed(2),q.id,q.miss?'COAST':'TRACK',q.r.toFixed(3),q.v.toFixed(3),q.hits,q.miss?'':q.fd,$('tracker').value,$('mode').value,$('margin').value,$('floor').value,$('hold').value].join(','))));
  const link=document.createElement('a');link.href=URL.createObjectURL(new Blob([a.join('\n')],{type:'text/csv'}));link.download=d.name.slice(0,15)+'-tracks.csv';link.click();setTimeout(()=>URL.revokeObjectURL(link.href),1000)
 };
 window.onresize=draw;load();
