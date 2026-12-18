@@ -1,0 +1,116 @@
+<details id="lab"><summary style="cursor:pointer;padding:12px;background:#20405c">Laboratorium DSP · zatrzymaj i przeanalizuj ramkę</summary>
+<section>
+<p>Wybierz czas na wykresie powyżej. Laboratorium analizuje jedną ramkę 80 ms. Zmiany okien i filtracji dotyczą wyłącznie eksperymentu poniżej.</p>
+<div class="row"><button id="snapshot">Pobierz bieżącą ramkę</button><button id="synthetic">Przykład syntetyczny</button><label>Oryginalny plik 2RX <input id="raw" type="file" accept=".dat"></label></div>
+<p id="source"></p><small id="expected"></small>
+<div id="iqPanel" hidden>
+<div class="row"><label>Chirp <input id="chirp" type="range" min="0" max="99" value="0"><output id="ci"></output></label>
+<label>Komórka <input id="cell" type="range" min="1" max="147" value="42"><output id="dist"></output></label>
+<label><input id="hann" type="checkbox" checked>Hann w odległości</label>
+<label><input id="mti" type="checkbox" checked>Odejmij średnią zespoloną</label>
+<label><input id="slow" type="checkbox" checked>Hann w Dopplerze</label></div>
+<div class="grid"><article>1 · I (turkus) i Q (żółty) / próbka<canvas id="iq"></canvas></article>
+<article>2 · Widmo odległości [dBFS] / m<canvas id="fast"></canvas></article>
+<article>3 · Moduł przed i po filtracji / chirp<canvas id="clutter"></canvas></article>
+<article>4 · Doppler [dBFS] / Hz<canvas id="freq"></canvas></article></div>
+<p id="peak"></p><small>Widmo Dopplera pokazuje również 0 Hz. Odtwarzacz zeruje tę komórkę po FFT. Porównanie pomija 0 Hz. Dla przykładu syntetycznego wybierz komórkę 42 i przełącz odejmowanie średniej.</small>
+</div>
+<hr><b>5–8 · Zapis RX0, niezależny od eksperymentu IQ</b>
+<p id="later"></p><div class="row"><button id="cf">Detekcje i klastry</button><button id="follow">Śledzenie i mikrodoppler</button></div>
+</section></details>
+<script>
+{
+const L=id=>document.getElementById(id),N=3072,B=N*100*8;
+let raw=null,source=null,version=0;
+function transform(x,y,ks,hann){
+ const n=x.length,w=Array.from(x,(_,j)=>hann?.5-.5*Math.cos(2*Math.PI*j/(n-1)):1),sum=w.reduce((a,b)=>a+b);
+ return ks.map(k=>{
+  const c=Math.cos(2*Math.PI*k/n),s=-Math.sin(2*Math.PI*k/n);
+  let u=1,v=0,a=0,b=0;
+  for(let j=0;j<n;j++){
+   a+=w[j]*(x[j]*u-y[j]*v);b+=w[j]*(y[j]*u+x[j]*v);
+   const next=u*c-v*s;v=u*s+v*c;u=next
+  }
+  return [a/sum,b/sum]
+ })
+}
+const magnitude=([x,y])=>Math.hypot(x,y),db=z=>20*Math.log10(Math.max(1e-8,magnitude(z)));
+function plot(id,lines,min,max,left,right,cursor){
+ const cv=L(id),w=cv.clientWidth,h=cv.clientHeight,s=devicePixelRatio,c=cv.getContext('2d');
+ cv.width=w*s;cv.height=h*s;c.scale(s,s);c.font='11px monospace';
+ const X=i=>50+(w-78)*i,Y=v=>10+(h-40)*(max-v)/(max-min);
+ for(let j=0;j<=4;j++){
+  const v=min+(max-min)*j/4;c.fillStyle='#bad0e6';c.fillText(+v.toPrecision(3),1,Y(v)+4);
+  c.fillRect(49,Y(v),w-77,.3);c.fillText(+(left+(right-left)*j/4).toFixed(1),X(j/4)-12,h-8)
+ }
+ lines.forEach((a,i)=>{c.strokeStyle=i?'#ffcd58':'#67edda';c.beginPath();a.forEach((v,j)=>c.lineTo(X(j/(a.length-1)),Y(Math.max(min,Math.min(max,v)))));c.stroke()});
+ if(cursor!==undefined){c.fillStyle='#ffffffaa';c.fillRect(X(cursor),10,1,h-40)}
+}
+function calculate(){
+ if(!source||!L('lab').open)return;
+ const {x,y,index,record}=source,k=+L('cell').value,j=+L('chirp').value,hann=L('hann').checked;
+ L('ci').textContent=j+1;L('dist').textContent=k+' / '+(k*R).toFixed(2)+' m';
+ const cut=(a,i)=>a.subarray(i*N,(i+1)*N);
+ const a=cut(x,j),b=cut(y,j),lim=Math.max(.001,...a.map(Math.abs),...b.map(Math.abs));
+ plot('iq',[a,b],-lim,lim,0,N-1);
+ const spec=transform(a,b,Array.from({length:147},(_,n)=>-1-n),hann).map(db);
+ plot('fast',[spec],Math.max(-160,Math.max(...spec)-90),Math.max(...spec)+3,R,147*R,(k-1)/146);
+ const z=Array.from({length:100},(_,i)=>transform(cut(x,i),cut(y,i),[-k],hann)[0]);
+ const mean=[0,1].map(m=>z.reduce((s,v)=>s+v[m],0)/100);
+ const filtered=z.map(v=>v.map((q,m)=>q-(L('mti').checked?mean[m]:0)));
+ const before=z.map(magnitude),after=filtered.map(magnitude);
+ plot('clutter',[before,after],0,Math.max(1e-7,...before,...after)*1.05,0,99,j/99);
+ const dop=transform(filtered.map(v=>v[0]),filtered.map(v=>v[1]),Array.from({length:100},(_,i)=>i-50),L('slow').checked).map(db);
+ const top=Math.max(...dop),pk=dop.indexOf(top);
+ plot('freq',[dop],Math.max(-160,top-85),top+3,-625,612.5,pk/99);
+ let msg='Maksimum: '+((pk-50)*12.5)+' Hz · '+top.toFixed(1)+' dBFS.';
+ if(record&&record.rd&&hann&&L('mti').checked&&L('slow').checked){
+  const dif=dop.map((q,i)=>Math.abs(Math.max(0,Math.min(150,Math.round(q+150)))-source.column[i])).filter((_,i)=>i!==50);
+  msg+=' Maksymalna różnica względem zapisu RD w wybranej kolumnie: '+Math.max(...dif)+' dB (99 komórek).'
+ }
+ L('peak').textContent=msg
+}
+function snapshot(synth=false){
+ stop();const token=++version,record=d,index=+$('time').value,f=frames[index],file=raw;
+ source=null;L('iqPanel').hidden=true;
+ L('expected').textContent='Oczekiwany plik: '+record.name;
+ L('later').textContent=record.name.slice(0,15)+' · '+(index*T).toFixed(2)+' s · '+L('mode').value+'D · '+f.det.length+' detekcji · '+(L('mode').value==='2'?f.peaks.reduce((a,p)=>a+p.size,0)+' komórek w '+f.peaks.length+' klastrach · ':'')+f.tracks.length+' potwierdzonych śladów. Przyciski poniżej dotyczą bieżącego widoku operatora.';
+ if(!synth&&(!file||file.name!==record.name||Math.floor(file.size/B)!==record.n||file.size%(N*8))){
+  L('source').textContent='Do etapów 1–4 wybierz zgodny plik .dat z dysku lub przykład syntetyczny. Plik pozostaje lokalnie.';return
+ }
+ const column=rd?Array.from({length:100},(_,j)=>rd[(index*100+j)*147+bin]):null;
+ const startBin=bin;
+ L('source').textContent='Odczyt ramki…';
+ Promise.resolve(synth?null:file.slice(index*B,(index+1)*B).arrayBuffer()).then(buf=>{
+  if(token!==version)return;
+  const x=new Float64Array(100*N),y=new Float64Array(100*N);
+  if(synth){
+   for(let i=0;i<x.length;i++){
+    const p=-2*Math.PI*42*(i%N)/N,v=p+2*Math.PI*3*Math.floor(i/N)/100;
+    x[i]=.6*Math.cos(p)+.15*Math.cos(v);y[i]=.6*Math.sin(p)+.15*Math.sin(v)
+   }
+  }else{
+   const a=new DataView(buf);
+   for(let i=0;i<x.length;i++){x[i]=a.getInt16(i*8,true)/32768;y[i]=a.getInt16(i*8+2,true)/32768}
+  }
+  source={x,y,index,record:synth?null:record,column};L('cell').value=synth?42:startBin+1;
+  L('source').textContent=synth?'Symulacja · echo stałe i +37,5 Hz w komórce 42':record.name+' · RX0 · '+(index*T).toFixed(2)+' s · 100 chirpów';
+  L('iqPanel').hidden=false;calculate()
+ }).catch(e=>{L('source').textContent=e.message})
+}
+L('raw').onchange=()=>{raw=L('raw').files[0];snapshot()};
+L('lab').ontoggle=()=>{if(L('lab').open)snapshot()};
+L('snapshot').onclick=()=>snapshot();L('synthetic').onclick=()=>snapshot(true);
+for(const id of ['chirp','cell','hann','slow','mti'])L(id).oninput=calculate;
+L('cell').addEventListener('input',()=>{
+ if(source?.record?.rd){
+  const a=source.record===d?rd:unpack(source.record.rd);
+  source.column=Array.from({length:100},(_,j)=>a[(source.index*100+j)*147+(+L('cell').value-1)]);calculate()
+ }
+});
+L('files').addEventListener('change',()=>{if(L('lab').open)snapshot()});
+L('cf').onclick=()=>{L('dots').checked=true;draw();L('mode').scrollIntoView({block:'center'})};
+L('follow').onclick=()=>{L('mainTrack').click();L(selected?'micro':'rt').scrollIntoView({block:'center'})};
+window.addEventListener('resize',calculate)
+}
+</script>

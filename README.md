@@ -108,3 +108,18 @@ With full RD data, choose a confirmed ID to see the scene and a moving gate on t
 The temporal feature is the power-weighted standard deviation of nonzero Doppler frequencies after the range maximum. It can reflect other scatterers, noise and gate motion. Subtract the mean of valid samples, apply a Hann taper and leave missing samples at zero after centering. Report the strongest DFT bin from 0.5 to 4 Hz for the full lifetime and each half, requiring 50 frames and 75% coverage per segment. Peaks are exploratory, without a significance test or independent step annotations.
 
 Run `python3 test_micro.py X410-RD-v09.html` with Playwright and an optional Chromium path. The default opens without selection. Choose 2D and the longest ID to reproduce the approach example.
+
+### Optional lab and narrow preview (0.10)
+
+Run from this directory with a local five-trial operator export. Use fresh output names.
+
+```sh
+python3 operator_x410.py --gallery X410-RD-v09.html --lab --out X410-Lab-v010.html
+python3 operator_x410.py --gallery X410-RD-v09.html --mini --out X410-Marsz.html
+```
+
+The standard build omits the lab. The mini template is specific to the September 15 approach and embeds only the 287 × 147 range–time magnitude matrix. It still contains measurement results. Review before sharing. The optional --trial argument selects one capture for the standard or lab builds. Without the September 22 static reference, the radial trial uses the per-recording P30 background.
+
+The lab reads a local file slice of 2,457,600 bytes per snapshot (100 chirps). It checks filename, frame count and alignment, not file identity. The browser computes selected DFT bins with coherent window normalization. Range uses negative frequency bins, Doppler uses signed indices −50 to 49. The numerical comparison uses quantized dBFS at the selected range excluding DC. The synthetic exercise contains stationary and +37.5 Hz tones in bin 42. The upper lab controls operate on a frozen frame and do not rerun downstream tracking. The remaining panels use the embedded recording.
+
+Run python3 test_lab.py with optional Chromium executable path to exercise the browser reader against a generated two-channel fixture.

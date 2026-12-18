@@ -30,7 +30,7 @@ def read_trial(path):
     return dict(name=path.name,n=len(cube),rd=pack(cube),
                 rt=pack(cube[:,38:63].max(1)),dt=pack(cube[:,38:63,4:].max(2)))
 
-def render(records,out):
+def render(records,out,lab=False):
     records.sort(key=lambda d:IDS.index(d['name'][:15]) if d['name'][:15] in IDS else 99)
     if not records:
         raise ValueError('Brak plików X410-1000 w podanym katalogu')
@@ -40,8 +40,13 @@ def render(records,out):
                 continue
             if len(base64.b64decode(d[key],validate=True))!=width*d['n']:
                 raise ValueError(key)
+    page=PAGE
+    if lab:
+        fragment=Path(__file__).with_name('lab.html').read_text(encoding='utf8')
+        markup,script=fragment.split('<script>',1)
+        page=page.replace('<select id="files"',markup+'<select id="files"').replace('</html>','<script>'+script+'</html>')
     with out.open('x',encoding='utf8') as f:
-        f.write(PAGE.replace('DATA_HERE',json.dumps(records).replace('<',r'\u003c')))
+        f.write(page.replace('DATA_HERE',json.dumps(records).replace('<',r'\u003c')))
     print(out.resolve())
 
 PAGE=r'''<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -56,7 +61,7 @@ input{accent-color:#58dec6;max-width:100%}.row{display:flex;align-items:center;g
 output,b{color:#7eead9}small{color:#aec2da}table{border-collapse:collapse;width:100%;font:14px monospace}td,th{padding:6px;border-bottom:1px solid #30445c;text-align:left}
 label{display:flex;align-items:center;gap:4px;flex-wrap:wrap}#play{background:#116457}article{min-width:0}
 </style>
-<h1>X410 / RX0 · Odtwarzanie pomiarów 0.9</h1>
+<h1>X410 / RX0 · Odtwarzanie pomiarów 0.10</h1>
 <select id="files" aria-label="Pomiar"></select><small id="meta"></small>
 <section><div class="row"><button id="play">Odtwórz</button><button id="prev">−80 ms</button><button id="next">+80 ms</button>
 <select id="speed" aria-label="Tempo"><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
@@ -503,16 +508,35 @@ if __name__=='__main__':
     p.add_argument('--root',type=Path,default=Path.home()/'x410_recordings')
     p.add_argument('--gallery',type=Path)
     p.add_argument('--out',type=Path,default=Path('X410-Operator-RD.html'))
+    p.add_argument('--lab',action='store_true')
+    p.add_argument('--trial',choices=IDS)
+    p.add_argument('--mini',action='store_true',help='Only the approach range-time preview')
     args=p.parse_args()
+    if args.mini:
+        if args.lab or args.trial:
+            p.error('--mini cannot be combined with --lab or --trial')
+        args.trial=IDS[0]
     if args.gallery:
         records=json.JSONDecoder().raw_decode(args.gallery.read_text(encoding='utf8').split('const data=',1)[1])[0]
     else:
         records=[]
-        for stamp in IDS:
+        for stamp in ([args.trial] if args.trial else IDS):
             folder=args.root/'field_truth_v0' if stamp.startswith('20260922') else args.root
             matches=list(folder.glob(('**/' if folder!=args.root else '')+stamp+'_X410-1000_raw_sc16_2rx*.dat'))
             if len(matches)!=1:
                 raise SystemExit(f'{stamp}: oczekiwano jednego pliku, znaleziono {len(matches)}')
             print(stamp,flush=True)
             records.append(read_trial(matches[0]))
-    render(records,args.out)
+    if args.trial:
+        records=[d for d in records if d['name'].startswith(args.trial)]
+    if args.mini:
+        if len(records)!=1 or records[0]['n']!=287:
+            p.error('Expected the 287-frame September 15 approach')
+        encoded=records[0]['rt']
+        if len(base64.b64decode(encoded,validate=True))!=287*147:
+            p.error('Incorrect RT dimensions')
+        mini=Path(__file__).with_name('demo_walk.html').read_text(encoding='utf8')
+        with args.out.open('x',encoding='utf8') as f:
+            f.write(mini.replace('RT_DATA',encoded))
+    else:
+        render(records,args.out,args.lab)

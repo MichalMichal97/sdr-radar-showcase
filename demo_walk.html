@@ -1,0 +1,38 @@
+<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jak radar widzi marsz?</title>
+<style>
+body{max-width:980px;margin:auto;padding:5vw;background:#081521;color:#e3edf6;font:17px/1.5 system-ui}h1{font-size:clamp(25px,4vw,44px);margin:14px 0}
+canvas{width:100%;height:clamp(270px,46vw,440px)}button{background:#75e4c9;border:none;color:#071521;font:inherit;padding:9px 16px;cursor:pointer;border-radius:6px}
+div{display:flex;align-items:center;gap:14px;flex-wrap:wrap}input{flex:1;min-width:80px;accent-color:#75e4c9}small{color:#abc2d7}output{color:#75e4c9}
+</style>
+<small>USRP X410 / RX0 · POMIAR TERENOWY · 15.09.2026</small>
+<h1>Jak radar widzi marsz?</h1>
+<p>Śledź jasną smugę od lewej do prawej. Człowiek zbliża się do radaru z około 60 do 31 metrów.</p>
+<canvas id="chart" aria-label="Odległość w metrach w funkcji czasu w sekundach"></canvas>
+<div><button id="go">Odtwórz</button><input id="pos" type="range" min="0" value="0" aria-label="Czas"><output id="sec"></output></div>
+<p>W ciągu 23 sekund odległość zmalała o około 29 metrów. Nachylenie smugi odpowiada prędkości radialnej około −1,24 m/s.</p>
+<small>Kolor pokazuje siłę echa po tłumieniu składowej stałej. Jaśniej oznacza silniejsze echo. Odległość nominalna, jedna kolumna co 80 ms. Kursor wskazuje czas pomiaru.</small>
+<script>
+const a=Uint8Array.from(atob('RT_DATA'),v=>v.charCodeAt(0)),n=a.length/147,cv=document.querySelector('#chart'),p=document.querySelector('#pos'),btn=document.querySelector('#go');
+p.max=n-1;
+let clock=null;
+function draw(){
+ const w=cv.clientWidth,h=cv.clientHeight,W=w-62,H=h-46,s=devicePixelRatio,c=cv.getContext('2d');
+ cv.width=w*s;cv.height=h*s;c.scale(s,s);
+ const sheet=document.createElement('canvas');sheet.width=n;sheet.height=100;
+ const g=sheet.getContext('2d'),im=g.createImageData(n,100);
+ for(let i=0;i<n;i++)for(let j=0;j<100;j++){
+  const z=Math.min(1,Math.max(0,(a[147*i+j]-36)/38));
+  im.data.set([21+225*z**4,17+211*z,55+135*Math.sin(z*3),255],4*((99-j)*n+i))
+ }
+ g.putImageData(im,0,0);c.drawImage(sheet,41,12,W,H);
+ c.fillStyle='#cee1f3';c.font='12px monospace';
+ for(let i=0;i<=70;i+=10)c.fillText(i+'m',2,16+H*(1-i/75));
+ for(let i=0;i<=20;i+=5)c.fillText(i+'s',36+W*i/(n*.08),h-10);
+ c.fillRect(41+W*(+p.value+.5)/n,12,1.5,H);
+ document.querySelector('#sec').textContent=(p.value*.08).toFixed(2)+' s'
+}
+function stop(){clearInterval(clock);clock=null;btn.textContent='Odtwórz'}
+btn.onclick=()=>{if(clock)return stop();if(+p.value===n-1)p.value=0;btn.textContent='Pauza';draw();clock=setInterval(()=>{p.stepUp();draw();if(+p.value===n-1)stop()},80)};
+p.oninput=draw;window.onresize=draw;draw();
+</script></html>
