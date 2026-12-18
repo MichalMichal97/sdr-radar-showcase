@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Range lab · SDR radar</title>
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1160px;padding:4vw;color:#e8f1fa;background:#08121e;font:16px/1.5 system-ui}
+header,nav,.row,.stats{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header,b,output,.stats{font:600 14px monospace;letter-spacing:.05em;color:#69e4cd}
+h1{font-size:clamp(32px,5vw,56px);letter-spacing:-.05em;line-height:1.05;margin:32px 0 12px}
+p,small{color:#afc2d6;max-width:76ch}button,select{background:#162a40;border:1px solid #304760;color:inherit;padding:11px 16px;font:inherit;border-radius:8px;cursor:pointer}
+button[aria-pressed=true],#play{background:#69e4cd;color:#061a21}
+section{margin-top:22px;border:1px solid #29415a;background:#0e1e30;border-radius:14px;padding:clamp(10px,2vw,24px)}
+canvas,img{display:block;width:100%;margin:16px 0}canvas{height:clamp(245px,33vw,385px)}
+input{accent-color:#69e4cd;cursor:pointer;min-height:26px;margin:0}#time{flex:1;min-width:100px}
+.controls{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:20px;margin-top:22px}
+.controls input[type=range]{width:100%}label{display:flex;align-items:center;gap:8px;justify-content:space-between}
+.stats{border-bottom:1px solid #29415a;padding:0 0 14px}.amber{color:#ffc464}a{color:#69e4cd}#play{min-width:90px}
+</style>
+<header><span>SDR / RANGE LAB</span><span>01 &nbsp;·&nbsp; FMCW</span></header>
+<h1>When the echo disappears</h1>
+<p>Can a radar keep showing a track without a fresh measurement? Scrub to 6.2 seconds, then change how long the tracker can wait.</p>
+<nav><button id="sim" aria-pressed="true">Synthetic lab</button><button id="real" aria-pressed="false">X410 field capture</button></nav>
+<section id="lab">
+<div class="stats"><span id="state"></span><span id="range"></span><span id="hits"></span></div>
+<canvas id="chart" aria-label="Synthetic range in metres versus time in seconds"></canvas>
+<div class="row"><small>● White dots · detections</small><small style="color:#69e4cd">━ Accepted track</small><small class="amber">┄ Prediction</small></div>
+<br><div class="row"><button id="play">Play</button><input id="time" type="range" min="0" max="120" value="62" aria-label="Frame"><output id="clock"></output></div>
+<div class="controls">
+<div><label for="level">Peak threshold <output id="db"></output></label><input id="level" type="range" min="-28" max="0" value="-10"></div>
+<div><label for="hold">Hold time <output id="seconds"></output></label><input id="hold" type="range" min="0" max="15" value="9"></div>
+<div class="row"><label><input type="checkbox" checked id="dots">Points</label><label><input type="checkbox" checked id="line">Track</label><button id="reset">Reset</button></div></div>
+<p id="note"></p>
+<small>Synthetic I/Q · 10 frames/s · 64 range bins · full timeline shown for context. The vertical cursor selects the current frame. The tone is muted from 5.9 through 6.5 s.</small>
+</section>
+<section hidden id="field"><b>USRP X410 / MEASURED DATA · STATIC IMAGE</b>
+<a href="range-time.webp"><img src="range-time.webp" alt="Measured range–time map with detections and coloured tracks"></a>
+<p>Follow the bright ridge from about 32 m at 69 s to 12 m at 73 s. If it is the same reflector, the average radial velocity is approximately −5 m/s. The screen does not establish its identity.</p>
+<p>COAST indicates a missed update for the labelled track. The original I/Q samples are not included. Open the image for full resolution.</p></section>
+<script src="signal.js"></script><script src="view.js"></script></html>

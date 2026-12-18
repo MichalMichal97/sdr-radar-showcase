@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict');
+const {profiles,follow}=require('./signal');
+const p=profiles(), track=follow(p,-10,9);
+assert.deepEqual(p,profiles());
+assert.equal(track[0].r,53);
+assert.equal(track[120].r,11);
+assert.equal(track[58].state,'TRACK');
+assert.ok(track.slice(59,66).every(x=>x.state==='COAST' && x.detection===null));
+assert.equal(track[66].state,'TRACK');
+assert.equal(follow(p,-10,3)[62].state,'LOST');
+assert.equal(follow(p,-10,0)[59].state,'LOST');
+assert.ok(follow(p,-2,9)[120].hits<track[120].hits);
+console.log('Signal and tracker checks passed');
