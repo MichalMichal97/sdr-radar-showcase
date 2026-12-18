@@ -1,0 +1,165 @@
+<!doctype html><html lang="pl"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>X410 / Analiza ruchu</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf0f2;color:#182635;font:15px/1.45 Arial,sans-serif;--ink:#112335;--blue:#065eae;--line:#cbd4db}
+header,footer,.row,.bar,nav,figure>div{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header{background:var(--ink);color:white;padding:15px 3.5vw}header strong{font-size:20px;letter-spacing:-.6px}
+header svg{width:37px;height:28px}header span,small,output,.unit,footer{font:13px/1.45 'DejaVu Sans Mono',monospace}
+header span{color:#bdcfdf}main{max-width:1620px;margin:auto;padding:20px 3.5vw}
+.right{margin-left:auto}button,select{cursor:pointer;background:white;color:var(--ink);border:1px solid #afbdc9;border-radius:4px;padding:8px 12px;font:inherit}
+button:hover,select:hover{border-color:var(--blue)}:focus-visible{outline:3px solid #f59123;outline-offset:2px}
+nav{justify-content:space-between;margin-bottom:16px}nav select{font-weight:bold;max-width:100%;font-size:17px}
+#about{background:none;color:white;border-color:#587086}#note{margin:0 0 16px;color:#415261}
+section{background:white;border:1px solid var(--line);border-radius:5px;overflow:hidden}
+.grid{display:grid;grid-template-columns:1.75fr 1fr;gap:1px;background:var(--line)}
+figure{margin:0;background:white;min-width:0}figure>div{padding:10px 15px;justify-content:space-between;gap:5px}
+figure small,.unit,footer{color:#526578}canvas{display:block;width:100%;height:clamp(270px,37vh,450px);background:#091526}
+#rt,#md{cursor:crosshair;touch-action:pan-y}#md{height:clamp(155px,21vh,260px)}
+.bar{padding:10px 14px;gap:8px;border-block:1px solid var(--line)}.bar button{font-weight:bold;min-width:40px}
+#play{background:var(--blue);color:white;border-color:var(--blue);min-width:113px}
+input{accent-color:var(--blue)}#time{flex:1;min-width:100px;cursor:pointer}
+output{font-weight:bold}label{display:flex;align-items:center;gap:6px}label input{width:16px;height:16px}
+#scale{display:inline-block;width:90px;height:9px;background:linear-gradient(90deg,#0b1429,#243777,#136f9c,#0cb4ac,#a4df73,#fff276)}
+.stats{display:grid;grid-template-columns:1.2fr repeat(3,1fr);padding:15px 0}
+.stats>div{padding:0 20px;border-left:1px solid var(--line)}.stats>div:first-child{border:0}
+.stats strong{display:block;font:600 clamp(21px,2.1vw,32px) monospace;letter-spacing:-1px}
+.stats small{display:block;color:#546679}.stats select{max-width:100%;padding:5px}
+footer{padding:14px 0;justify-content:space-between}
+dialog{max-width:min(90vw,600px);padding:24px;border:1px solid var(--line);color:var(--ink)}
+dialog::backdrop{background:#091526aa}dialog h2{margin:0}
+@media(max-width:850px){section{display:flex;flex-direction:column}.grid{display:contents}#doppler{order:2}section>figure{order:3}#speed{margin-left:auto}.stats{grid-template-columns:1fr 1fr;gap:14px 0}.stats>div{padding:0 12px}#time{order:5;flex-basis:100%}header span{display:none}main{padding:12px 2vw}.row{gap:7px}.bar{padding:8px;gap:6px}.bar button,.bar select{padding:8px}#play{min-width:90px}output{font-size:12px}nav{gap:10px}#rd{height:245px}header{gap:8px}header strong{font-size:17px}small,.unit{font-size:12px}}
+</style>
+<header><svg viewBox="0 0 40 30" fill="none" stroke="#52dec8" stroke-width="2.3" aria-hidden="true"><path d="M0 16H7L11 7L16 26L21 2L26 21L30 12L33 16H40"/></svg><strong>X410 / Analiza ruchu</strong><span>FMCW · RX0</span><button class="right" id="about">O pomiarze</button></header>
+<main>
+<nav><select id="trial" aria-label="Scenariusz"><option>01　Podejście</option><option>02　Odejście</option><option>03　Marsz w oddali</option><option>04　Marsz z postojem</option><option>05　Pusta scena</option></select>
+<div class="row"><label><input id="overlay" type="checkbox" checked>Ślad</label><label><input id="others" type="checkbox">Pozostałe ID</label><span class="row" style="gap:6px"><span class="unit" id="low"></span><i id="scale"></i><span class="unit" id="high"></span></span></div></nav>
+<p id="note"></p>
+<section>
+<div class="grid">
+<figure><div><b>Odległość – czas</b><small>m / s</small></div><canvas id="rt" aria-label="Historia odległości"></canvas></figure>
+<figure id="doppler"><div><b>Odległość – Doppler</b><small>m / Hz</small></div><canvas id="rd" aria-label="Mapa Dopplera w wybranej ramce"></canvas></figure>
+</div>
+<div class="bar"><button id="play">▶︎ Odtwórz</button><button id="prev" aria-label="Poprzednia ramka">−</button><button id="next" aria-label="Następna ramka">+</button>
+<input id="time" type="range" min="0" aria-label="Czas">
+<output id="clock"></output><select id="speed" aria-label="Tempo"><option value=".25">0,25×</option><option value=".5">0,5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></div>
+<div class="stats">
+<div><small>Ślad / <span id="state"></span></small><select id="id" aria-label="Identyfikator śladu"></select></div>
+<div><small>Odległość</small><strong id="range"></strong></div>
+<div><small>Prędkość radialna</small><strong id="vel"></strong></div>
+<div><small>Doppler</small><strong id="hz"></strong></div>
+</div>
+<figure><div><b id="micro"></b><small>Hz / s</small></div><canvas id="md" aria-label="Historia Dopplera"></canvas></figure>
+</section>
+<footer><span id="date"></span><span>USRP X410 · 3,2 GHz · 200 MHz · 80 ms</span><span>ODTWARZANIE / 1.0</span></footer>
+</main>
+<dialog id="info"><h2>Jak czytać zobrazowania?</h2>
+<p>Każda kolumna głównego wykresu przedstawia 80 ms pomiaru. Jaśniejszy kolor oznacza silniejsze echo po stłumieniu składowej stałej. Kliknij wykres lub użyj strzałek. Spacja zatrzymuje i wznawia odtwarzanie.</p>
+<p>Biała linia przedstawia wybrany ślad, a przerywana część pokazuje predykcję bez nowej obserwacji. Filtr Kalmana łączy odległość i Dopplera po detekcji 2D CA-CFAR i klasteryzacji. Numer ID oznacza hipotezę trackera. Jedna osoba może generować kilka śladów.</p>
+<p>Przy podejściu odległość maleje, a Doppler jest dodatni. Po zatrzymaniu echo może zaniknąć. Odległość jest nominalna, bez korekcji opóźnienia toru. Skala dBFS jest wspólna dla wykresów w obrębie próby.</p>
+<p>Dolny wykres pokazuje maksimum w trzech komórkach odległości wokół wybranego śladu. Szare pola oznaczają brak przypisanej obserwacji. Wybierz „Cała scena”, aby zobaczyć sygnał niezależnie od śledzenia.</p>
+<form method="dialog"><button>Zamknij</button></form></dialog>
+<script>
+const data=__TRIALS__, $=id=>document.getElementById(id),R=.749481145;
+const notes=['Jasna smuga opada z około 60 do 31 m. W ciągu 23 sekund pieszy zbliża się do radaru o prawie 30 m.',
+'Smuga wznosi się z około 38 do 67 m. Porównaj znak Dopplera z próbą podejścia.',
+'Ślad oddala się od około 74 do 94 m. Zwróć uwagę na przerwy w obserwacjach.',
+'Po zatrzymaniu ślad może wygasnąć. Wybierz „Cała scena”, aby zobaczyć także powrót.',
+'Próba odniesienia bez zaplanowanego marszu. Tego zapisu użyto też do oszacowania tła.'];
+const stops=[[11,20,41],[36,55,119],[19,111,156],[12,180,172],[164,223,115],[255,242,118]];
+let d,cube,plan,trace,path,lo,hi,raf=0,start,base;
+const fmt=(x,k=2)=>x.toFixed(k).replace('.',',');
+function raster(w,h,value){
+ const out=document.createElement('canvas');out.width=w;out.height=h;
+ const g=out.getContext('2d'),im=g.createImageData(w,h);
+ for(let i=0;i<w;i++)for(let j=0;j<h;j++){
+  const v=value(i,j),o=4*((h-1-j)*w+i),z=Math.min(4.999,Math.max(0,5*(v-150-lo)/(hi-lo))),k=Math.floor(z);
+  for(let m=0;m<3;m++)im.data[o+m]=v===null?42+m*6:stops[k][m]+(z-k)*(stops[k+1][m]-stops[k][m]);
+  im.data[o+3]=255
+ }
+ g.putImageData(im,0,0);return out
+}
+function pick(){
+ const id=+$('id').value;
+ path=d.track.map(f=>f.find(q=>q[0]===id));
+ $('micro').textContent=id?'Mikrodoppler · ID '+id+' · bramka ±1 kom.':'Doppler – czas · cała scena';
+ trace=raster(d.n,25,(i,j)=>{
+  let q=path[i];if(id&&(!q||q[4]))return null;
+  let k=id?Math.round(q[1]/R)-1:0,max=0;
+  for(let r=id?k-1:4;r<=(id?k+1:146);r++)max=Math.max(max,cube[(i*25+j)*147+r]);
+  return max
+ });
+ if(id&&!path[+$('time').value])$('time').value=path.findIndex(Boolean);
+ draw()
+}
+function load(){
+ stop();let idx=$('trial').selectedIndex;d=data[idx];cube=Uint8Array.from(atob(d.cube),v=>v.charCodeAt(0));
+ $('note').textContent=notes[idx];$('date').textContent=(idx<3?'15':'22')+'.09.2026 · '+d.n+' ramek';
+ $('time').max=d.n-1;$('time').value=idx===3?178:Math.floor(d.n*.39);
+ [lo,hi]=[[-114,-76],[-114,-76],[-114,-84],[-89,-39],[-89,-39]][idx];
+ $('low').textContent=lo;$('high').textContent=hi+' dBFS';
+ plan=raster(d.n,147,(i,k)=>{let v=0;for(let j=0;j<25;j++)v=Math.max(v,cube[(i*25+j)*147+k]);return v});
+ const count=new Map();for(let f of d.track)for(let q of f)count.set(q[0],(count.get(q[0])||0)+1);
+ $('id').replaceChildren(new Option('Cała scena',0));
+ for(const [id,n] of [...count].sort((a,b)=>b[1]-a[1]))$('id').add(new Option('ID '+id+' · '+fmt(n*.08,1)+' s',id));
+ $('id').selectedIndex=count.size?1:0;pick()
+}
+function plot(key,img,t,q){
+ const cv=$(key),w=cv.clientWidth,h=cv.clientHeight,s=devicePixelRatio,ctx=cv.getContext('2d');
+ cv.width=w*s;cv.height=h*s;ctx.scale(s,s);
+ const W=w-68,H=h-43,x=i=>45+W*(i+.5)/img.width,y=j=>13+H*(1-(j+.5)/img.height);
+ const md=key==='md',rd=key==='rd';
+ ctx.imageSmoothingEnabled=false;ctx.drawImage(img,45,13,W,H);
+ ctx.font='12px monospace';ctx.fillStyle='#b8cce0';ctx.textAlign='right';
+ for(let j of md?[-150,-75,0,75,150]:[0,20,40,60,80,100]){
+  let yy=y(md?12+j/12.5:j/R-1);ctx.fillText(j,37,yy+4);
+  ctx.strokeStyle='#d2deee21';ctx.beginPath();ctx.moveTo(45,yy);ctx.lineTo(w-23,yy);ctx.stroke()
+ }
+ ctx.textAlign='center';
+ for(let j=0;j<=4;j++){
+  const xx=rd?x(6*j):45+W*j/4;
+  ctx.fillText(rd?j*75-150:fmt(d.n*.08*j/4,1),xx,h-9)
+ }
+ ctx.save();ctx.beginPath();ctx.rect(45,13,W,H);ctx.clip();
+ if(key==='rt'){
+  for(let i=1;i<d.n;i++)for(const a of d.track[i]){
+   const active=a[0]===+$('id').value;
+   if(!(active?$('overlay'):$('others')).checked)continue;
+   const b=d.track[i-1].find(v=>v[0]===a[0]);if(!b)continue;
+   ctx.strokeStyle=active?'#ffffff':'#ffb34e';ctx.lineWidth=active?1.8:1.2;
+   if(a[4]&&i%2)continue;
+   ctx.beginPath();ctx.moveTo(x(i-1),y(b[1]/R-1));ctx.lineTo(x(i),y(a[1]/R-1));ctx.stroke()
+  }
+ }
+ if(!rd){ctx.fillStyle='#ffffffbc';ctx.fillRect(x(t),13,1,H)}
+ if(q&&$('overlay').checked&&(key==='rt'||!q[4])){
+  const cx=rd?x(12+q[3]/12.5):x(t),cy=y(md?12+q[3]/12.5:q[1]/R-1);
+  ctx.beginPath();ctx.arc(cx,cy,7,0,7);ctx.lineWidth=2;ctx.strokeStyle=q[4]?'orange':'white';ctx.stroke()
+ }
+ ctx.restore();
+ if(!rd)cv.onclick=e=>seek(Math.floor((e.offsetX-45)*d.n/W))
+}
+function draw(){
+ const t=+$('time').value,q=path[t];
+ $('clock').textContent=fmt(.08*t)+' / '+fmt(.08*d.n)+' s';
+ $('state').textContent=q?q[4]?'predykcja':'pomiar':+$('id').value?'brak':'scena';
+ $('range').textContent=q?fmt(q[1])+' m':'—';$('vel').textContent=q?fmt(q[2])+' m/s':'—';
+ $('hz').textContent=q&&!q[4]?fmt(q[3],1)+' Hz':'—';
+ plot('rt',plan,t,q);plot('rd',raster(25,147,(j,k)=>cube[(25*t+j)*147+k]),t,q);plot('md',trace,t,q)
+}
+function stop(){cancelAnimationFrame(raf);raf=0;$('play').textContent='▶︎ Odtwórz'}
+function seek(i){stop();$('time').value=i;draw()}
+function tick(now){
+ let i=base+Math.floor((now-start)*+$('speed').value/80);
+ if(i!==+$('time').value){$('time').value=i;draw()}
+ if(i>=d.n-1)return stop();raf=requestAnimationFrame(tick)
+}
+$('play').onclick=()=>{if(raf)return stop();if(+$('time').value===d.n-1)seek(0);start=performance.now();base=+$('time').value;$('play').textContent='Ⅱ Pauza';raf=requestAnimationFrame(tick)};
+$('speed').onchange=()=>{start=performance.now();base=+$('time').value};
+$('prev').onclick=()=>seek(+$('time').value-1);$('next').onclick=()=>seek(+$('time').value+1);
+$('trial').onchange=load;$('time').oninput=()=>seek($('time').value);$('id').onchange=()=>{stop();pick()};
+$('overlay').onchange=$('others').onchange=window.onresize=draw;
+$('about').onclick=()=>{stop();$('info').showModal()};
+document.onkeydown=e=>{if(e.target!==document.body)return;let id={Space:'play',ArrowLeft:'prev',ArrowRight:'next'}[e.code];if(id){e.preventDefault();$(id).click()}};
+load()
+</script></html>

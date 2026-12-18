@@ -2,6 +2,17 @@
 
 I built an FMCW radar experiment around a software-defined radio. The operator display below shows why detecting motion and following one object over time are separate engineering problems.
 
+## Portfolio viewer 1.0
+
+Build a standalone Polish replay with Python, NumPy and Node.js 18+ using the five-trial lab export. Keep operator_x410.py and showcase.html next to showcase.py. The generator reuses the 2D Kalman code from the local operator template. It reads JSON from the input without executing the input page.
+
+```sh
+python3 showcase.py X410-Lab-v010.html X410-v1.html
+python3 test_showcase.py X410-v1.html
+```
+
+Open the output locally. The test requires Playwright Chromium and optionally accepts a Chromium executable as its second argument. The viewer embeds quantized maps at ±150 Hz and precomputed track estimates. It omits IQ, source names and lab controls. It still includes measurement data and needs review before publication. Time starts at a representative frame. Select a track or use the scene view. The lower plot uses a three-bin gate and leaves prediction gaps blank.
+
 ![Measured range versus time with detections and tracks. A strong return slopes down towards the radar.](range-time.webp)
 
 **Read from left to right.** Around 69 s, a bright return lies near 32 m. Around 73 s, the sloping feature reaches roughly 12 m. This suggests an average range rate near −5 m/s over that interval. The image alone cannot identify the object or prove continuity of a track ID.
